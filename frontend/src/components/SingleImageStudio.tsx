@@ -16,7 +16,14 @@ import {
   FLUX_CHECKPOINT,
   REALISTIC_CHECKPOINT,
 } from '../data/defaultStylePresets';
-import { translatePromptToEnglish } from '../services/promptTranslator';
+import {
+  DEFAULT_OPENROUTER_MODEL,
+  getSavedOpenRouterApiKey,
+  getSavedOpenRouterModel,
+  saveOpenRouterApiKey,
+  saveOpenRouterModel,
+  translatePromptToEnglish,
+} from '../services/promptTranslator';
 import { ArchSelect } from './ArchSelect';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ImageEditModal } from './ImageEditModal';
@@ -55,6 +62,10 @@ export const SingleImageStudio: React.FC<SingleImageStudioProps> = ({
   const [editingJob, setEditingJob] = useState<RenderJob | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showTranslatorConfig, setShowTranslatorConfig] = useState(false);
+  const [openRouterKey, setOpenRouterKey] = useState(() => getSavedOpenRouterApiKey());
+  const [openRouterModel, setOpenRouterModel] = useState(() => getSavedOpenRouterModel());
+  const [translationWarning, setTranslationWarning] = useState<string | null>(null);
 
   useEffect(() => {
     const unsub = subscribeStylePresets(
@@ -127,9 +138,23 @@ export const SingleImageStudio: React.FC<SingleImageStudioProps> = ({
     setError(null);
     setStatusMsg(null);
     try {
-      const { englishPrompt, translated } = await translatePromptToEnglish(prompt);
+      const { englishPrompt, translated, provider, modelUsed, warningMessage } =
+        await translatePromptToEnglish(prompt);
+      if (warningMessage) {
+        setTranslationWarning(warningMessage);
+      } else if (provider === 'openrouter') {
+        setTranslationWarning(null);
+      }
       if (translated) {
-        setStatusMsg(`已自動翻譯為英文提示詞：${englishPrompt}`);
+        const prefix =
+          provider === 'openrouter'
+            ? `本次由 OpenRouter 翻譯（${modelUsed || openRouterModel || DEFAULT_OPENROUTER_MODEL}）`
+            : provider === 'gemini'
+              ? '本次由 Gemini 翻譯'
+              : provider === 'mymemory'
+                ? '本次由免費備援翻譯'
+                : '已自動翻譯為英文提示詞';
+        setStatusMsg(`${prefix}：${englishPrompt}`);
       }
       const effectivePreset: StylePreset = checkpointOverride
         ? { ...selectedPreset, checkpointName: checkpointOverride }
@@ -163,9 +188,16 @@ export const SingleImageStudio: React.FC<SingleImageStudioProps> = ({
     stylePreset: StylePreset;
     denoise: number;
     maskBase64: string | null;
+    translationNotice?: string | null;
+    translationWarning?: string | null;
   }) => {
     if (useCloud && !gatewayConfig?.url) {
       throw new Error('Colab BackendGateway 尚未連線，無法送出改圖任務');
+    }
+    if (payload.translationWarning) {
+      setTranslationWarning(payload.translationWarning);
+    } else if (payload.translationNotice?.startsWith('本次由 OpenRouter 翻譯')) {
+      setTranslationWarning(null);
     }
     const created = await submitImageEditJob({
       useCloud,
@@ -180,11 +212,10 @@ export const SingleImageStudio: React.FC<SingleImageStudioProps> = ({
     if (!useCloud) {
       setJobs((prev) => [created, ...prev]);
     }
-    setStatusMsg(
-      payload.maskBase64
-        ? `已送出局部塗抹重繪任務 (${created.id})`
-        : `已送出全圖微調任務 (${created.id})`
-    );
+    const baseMsg = payload.maskBase64
+      ? `已送出局部塗抹重繪任務 (${created.id})`
+      : `已送出全圖微調任務 (${created.id})`;
+    setStatusMsg(payload.translationNotice ? `${baseMsg}｜${payload.translationNotice}` : baseMsg);
   };
 
   const confirmDeleteJob = async () => {
@@ -252,6 +283,107 @@ export const SingleImageStudio: React.FC<SingleImageStudioProps> = ({
         <span className="dj-tnum text-[11px] tracking-widest px-2.5 py-1 border border-white/14 text-[#9A9E9C]">
           {gatewayConfig?.vramMode === 'high_vram' ? 'L4/A100' : 'T4/LOCAL'}
         </span>
+      </div>
+
+      {translationWarning && (
+        <div className="dj-panel-reveal p-3.5 border border-[#B86B4B] bg-[#B86B4B]/15 text-xs text-[#F4F4F0] space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <span className="font-semibold text-[#F4F4F0] leading-relaxed">
+              {translationWarning}
+            </span>
+            <button
+              type="button"
+              onClick={() => setTranslationWarning(null)}
+              className="shrink-0 min-h-[32px] px-2 border border-white/20 text-[11px] text-[#9A9E9C] hover:text-[#F4F4F0]"
+            >
+              關閉
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowTranslatorConfig(true)}
+            className="min-h-[40px] px-3 border border-[#B86B4B] bg-[#0E0F12] text-[11px] tracking-wider text-[#F4F4F0]"
+          >
+            開啟 OpenRouter 模型設定
+          </button>
+        </div>
+      )}
+
+      <div className="dj-surface-card border border-white/14">
+        <button
+          type="button"
+          onClick={() => setShowTranslatorConfig((v) => !v)}
+          className="w-full min-h-[48px] px-4 py-2.5 flex items-center justify-between text-left"
+        >
+          <div className="space-y-0.5">
+            <div className="text-xs font-medium tracking-wider text-[#F4F4F0]">
+              OpenRouter 翻譯引擎設定
+            </div>
+            <div className="dj-tnum text-[11px] text-[#9A9E9C] truncate max-w-[240px]">
+              {openRouterKey.trim()
+                ? `已設定金鑰 · ${openRouterModel || DEFAULT_OPENROUTER_MODEL}`
+                : '未設定金鑰（目前使用 Gemini / 免費備援）'}
+            </div>
+          </div>
+          <span className="dj-tnum text-[11px] tracking-widest text-[#9A9E9C]">
+            {showTranslatorConfig ? '收合' : '展開'}
+          </span>
+        </button>
+
+        {showTranslatorConfig && (
+          <div className="px-4 pb-4 pt-2 border-t border-white/10 space-y-3">
+            <label className="block space-y-1">
+              <span className="text-[11px] text-[#9A9E9C] block">
+                OpenRouter API Key（僅儲存於本機裝置）
+              </span>
+              <input
+                type="password"
+                value={openRouterKey}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setOpenRouterKey(val);
+                  saveOpenRouterApiKey(val);
+                }}
+                placeholder="sk-or-v1-..."
+                autoComplete="off"
+                className="w-full min-h-[48px] px-3 py-2 bg-[#0E0F12] border border-white/14 text-xs text-[#F4F4F0] placeholder-[#6E7371] focus:outline-none focus:border-white/45"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-[11px] text-[#9A9E9C] block">
+                OpenRouter 模型 ID（預設免費無審查主力模型）
+              </span>
+              <input
+                type="text"
+                value={openRouterModel}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setOpenRouterModel(val);
+                  saveOpenRouterModel(val);
+                }}
+                placeholder={DEFAULT_OPENROUTER_MODEL}
+                className="w-full min-h-[48px] px-3 py-2 bg-[#0E0F12] border border-white/14 dj-tnum text-xs text-[#F4F4F0] placeholder-[#6E7371] focus:outline-none focus:border-white/45"
+              />
+            </label>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-[11px] text-[#6E7371] leading-relaxed">
+                若遇到額度上限、模型下架或連續失敗，系統會跳出提醒，可回對話重新挑選免費模型。
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenRouterModel(DEFAULT_OPENROUTER_MODEL);
+                  saveOpenRouterModel(DEFAULT_OPENROUTER_MODEL);
+                }}
+                className="shrink-0 min-h-[40px] px-3 border border-white/14 bg-[#0E0F12] text-[11px] text-[#9A9E9C] hover:text-[#F4F4F0]"
+              >
+                重設預設模型
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="dj-surface-card p-4 space-y-3.5">

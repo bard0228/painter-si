@@ -21,6 +21,8 @@ interface ImageEditModalProps {
     stylePreset: StylePreset;
     denoise: number;
     maskBase64: string | null;
+    translationNotice?: string | null;
+    translationWarning?: string | null;
   }) => Promise<void>;
 }
 
@@ -188,7 +190,17 @@ export const ImageEditModal: React.FC<ImageEditModalProps> = ({
     setSubmitting(true);
     setError(null);
     try {
-      const { englishPrompt } = await translatePromptToEnglish(prompt);
+      const { englishPrompt, translated, provider, modelUsed, warningMessage } =
+        await translatePromptToEnglish(prompt);
+      const translationNotice = translated
+        ? provider === 'openrouter'
+          ? `本次由 OpenRouter 翻譯（${modelUsed || 'OpenRouter'}）：${englishPrompt}`
+          : provider === 'gemini'
+            ? `本次由 Gemini 翻譯：${englishPrompt}`
+            : provider === 'mymemory'
+              ? `本次由免費備援翻譯：${englishPrompt}`
+              : `已自動翻譯為英文提示詞：${englishPrompt}`
+        : null;
       const maskBase64 = mode === 'inpaint' ? exportBinaryMaskPng() : null;
       const effectivePreset: StylePreset = checkpointOverride
         ? { ...selectedPreset, checkpointName: checkpointOverride }
@@ -199,6 +211,8 @@ export const ImageEditModal: React.FC<ImageEditModalProps> = ({
         stylePreset: effectivePreset,
         denoise,
         maskBase64,
+        translationNotice,
+        translationWarning: warningMessage ?? null,
       });
       onClose();
     } catch (err) {
