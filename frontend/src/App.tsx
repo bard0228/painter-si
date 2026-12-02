@@ -346,14 +346,40 @@ export function App() {
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={!user || !gatewayConfig?.url || checkingHealth}
-                onClick={handleManualCheck}
-                className="dj-btn dj-btn-primary w-full"
-              >
-                {checkingHealth ? '驗證 /health 中...' : '重新驗證 /health 與 GPU'}
-              </button>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  disabled={!user || !gatewayConfig?.url || checkingHealth}
+                  onClick={handleManualCheck}
+                  className="dj-btn dj-btn-primary w-full"
+                >
+                  {checkingHealth ? '驗證 /health 中...' : '重新驗證 /health 與 GPU'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const bridge = (
+                      window as unknown as {
+                        PainterSiNative?: { openColab?: () => void };
+                      }
+                    ).PainterSiNative;
+                    if (bridge?.openColab) {
+                      bridge.openColab();
+                    } else {
+                      window.open(
+                        'https://colab.research.google.com/drive/1DzdpBk43rJfUxXusNWFHZ3zFswzeC2Zg',
+                        '_blank',
+                        'noopener,noreferrer'
+                      );
+                    }
+                  }}
+                  className="dj-btn w-full border border-[#4C7C62]/60 text-[#4C7C62] hover:border-[#4C7C62]"
+                  data-testid="open-colab-console-btn"
+                >
+                  開啟 COLAB 控制台（背景防斷線）
+                </button>
+              </div>
             </div>
           </section>
         )}

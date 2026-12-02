@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -36,15 +37,11 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var studioWebView: WebView
     private lateinit var colabWebView: WebView
-    private lateinit var studioTabBtn: TextView
-    private lateinit var colabTabBtn: TextView
+    private lateinit var colabOverlay: LinearLayout
     private lateinit var keepAliveBtn: TextView
-    private lateinit var reloadBtn: TextView
 
-    private var activeTab: Tab = Tab.STUDIO
+    private var isColabOpen = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
-
-    private enum class Tab { STUDIO, COLAB }
 
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -74,37 +71,53 @@ class MainActivity : AppCompatActivity() {
         startKeepAliveService()
     }
 
+    inner class NativeBridge {
+        @JavascriptInterface
+        fun isNativeApp(): Boolean = true
+
+        @JavascriptInterface
+        fun openColab() {
+            runOnUiThread { showColabOverlay() }
+        }
+
+        @JavascriptInterface
+        fun closeColab() {
+            runOnUiThread { hideColabOverlay() }
+        }
+
+        @JavascriptInterface
+        fun isKeepAliveRunning(): Boolean = ColabKeepAliveService.isRunning
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#0E0F12"))
         }
 
-        val container = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-        }
-
         studioWebView = createPersistentWebView().apply {
+            addJavascriptInterface(NativeBridge(), "PainterSiNative")
             loadUrl(STUDIO_URL)
         }
-        colabWebView = createPersistentWebView().apply {
-            visibility = View.GONE
-            loadUrl(COLAB_URL)
-        }
+        root.addView(
+            studioWebView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
 
-        container.addView(studioWebView)
-        container.addView(colabWebView)
-
-        val bottomBar = buildBottomBar()
-        root.addView(container)
-        root.addView(bottomBar)
+        colabOverlay = buildColabOverlay()
+        colabOverlay.visibility = View.GONE
+        root.addView(
+            colabOverlay,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -113,16 +126,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContentView(root)
-        updateTabStyles()
         ensureKeepAliveWithPermission()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val cur = if (activeTab == Tab.STUDIO) studioWebView else colabWebView
-                if (cur.canGoBack()) {
-                    cur.goBack()
-                } else if (activeTab == Tab.COLAB) {
-                    switchTab(Tab.STUDIO)
+                if (isColabOpen) {
+                    if (colabWebView.canGoBack()) {
+                        colabWebView.goBack()
+                    } else {
+                        hideColabOverlay()
+                    }
+                    return
+                }
+                if (studioWebView.canGoBack()) {
+                    studioWebView.goBack()
                 } else {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
@@ -136,13 +153,85 @@ class MainActivity : AppCompatActivity() {
         updateKeepAliveButtonStyle()
     }
 
+    private fun buildColabOverlay(): LinearLayout {
+        val dp = resources.displayMetrics.density
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#0E0F12"))
+        }
+
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.parseColor("#181A1E"))
+            setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        fun makeBtn(text: String, weight: Float): TextView = TextView(this).apply {
+            this.text = text
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
+            minHeight = (48 * dp).toInt()
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply {
+                marginStart = (3 * dp).toInt()
+                marginEnd = (3 * dp).toInt()
+            }
+        }
+
+        val backBtn = makeBtn("← 返回 01 閘道", 1.3f).apply {
+            setBackgroundColor(Color.parseColor("#F4F4F0"))
+            setTextColor(Color.parseColor("#0E0F12"))
+            setOnClickListener { hideColabOverlay() }
+        }
+
+        keepAliveBtn = makeBtn("防斷線:開", 1.1f).apply {
+            setOnClickListener { toggleKeepAliveService() }
+        }
+
+        val reloadBtn = makeBtn("重整", 0.7f).apply {
+            setBackgroundColor(Color.parseColor("#0E0F12"))
+            setTextColor(Color.parseColor("#9A9E9C"))
+            setOnClickListener { colabWebView.reload() }
+        }
+
+        topBar.addView(backBtn)
+        topBar.addView(keepAliveBtn)
+        topBar.addView(reloadBtn)
+
+        colabWebView = createPersistentWebView().apply {
+            loadUrl(COLAB_URL)
+        }
+
+        wrapper.addView(topBar)
+        wrapper.addView(
+            colabWebView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+        return wrapper
+    }
+
+    private fun showColabOverlay() {
+        isColabOpen = true
+        colabOverlay.visibility = View.VISIBLE
+        updateKeepAliveButtonStyle()
+    }
+
+    private fun hideColabOverlay() {
+        isColabOpen = false
+        colabOverlay.visibility = View.GONE
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun createPersistentWebView(): WebView {
         val wv = WebView(this)
-        wv.layoutParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        )
         wv.setBackgroundColor(Color.parseColor("#0E0F12"))
 
         val cookieMgr = CookieManager.getInstance()
@@ -159,7 +248,6 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = true
-            // Strip "; wv" marker so Google Sign-In & Colab OAuth treat this as standard Chrome Mobile
             userAgentString = userAgentString
                 .replace("; wv", "")
                 .replace("Version/4.0 ", "")
@@ -238,83 +326,8 @@ class MainActivity : AppCompatActivity() {
         return wv
     }
 
-    private fun buildBottomBar(): LinearLayout {
-        val dp = resources.displayMetrics.density
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#181A1E"))
-            setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        fun makeBtn(text: String, weight: Float): TextView = TextView(this).apply {
-            this.text = text
-            textSize = 11f
-            typeface = Typeface.MONOSPACE
-            gravity = Gravity.CENTER
-            minHeight = (48 * dp).toInt()
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply {
-                marginStart = (3 * dp).toInt()
-                marginEnd = (3 * dp).toInt()
-            }
-        }
-
-        studioTabBtn = makeBtn("01 工作室", 1.1f).apply {
-            setOnClickListener { switchTab(Tab.STUDIO) }
-        }
-        colabTabBtn = makeBtn("02 COLAB", 1.0f).apply {
-            setOnClickListener { switchTab(Tab.COLAB) }
-        }
-        keepAliveBtn = makeBtn("防斷線:開", 1.1f).apply {
-            setOnClickListener { toggleKeepAliveService() }
-        }
-        reloadBtn = makeBtn("重整", 0.7f).apply {
-            setTextColor(Color.parseColor("#9A9E9C"))
-            setBackgroundColor(Color.parseColor("#0E0F12"))
-            setOnClickListener {
-                val cur = if (activeTab == Tab.STUDIO) studioWebView else colabWebView
-                cur.reload()
-            }
-        }
-
-        bar.addView(studioTabBtn)
-        bar.addView(colabTabBtn)
-        bar.addView(keepAliveBtn)
-        bar.addView(reloadBtn)
-        return bar
-    }
-
-    private fun switchTab(tab: Tab) {
-        activeTab = tab
-        studioWebView.visibility = if (tab == Tab.STUDIO) View.VISIBLE else View.GONE
-        colabWebView.visibility = if (tab == Tab.COLAB) View.VISIBLE else View.GONE
-        updateTabStyles()
-    }
-
-    private fun updateTabStyles() {
-        val activeBg = Color.parseColor("#F4F4F0")
-        val activeFg = Color.parseColor("#0E0F12")
-        val inactiveBg = Color.parseColor("#0E0F12")
-        val inactiveFg = Color.parseColor("#9A9E9C")
-
-        if (activeTab == Tab.STUDIO) {
-            studioTabBtn.setBackgroundColor(activeBg)
-            studioTabBtn.setTextColor(activeFg)
-            colabTabBtn.setBackgroundColor(inactiveBg)
-            colabTabBtn.setTextColor(inactiveFg)
-        } else {
-            studioTabBtn.setBackgroundColor(inactiveBg)
-            studioTabBtn.setTextColor(inactiveFg)
-            colabTabBtn.setBackgroundColor(activeBg)
-            colabTabBtn.setTextColor(activeFg)
-        }
-        updateKeepAliveButtonStyle()
-    }
-
     private fun updateKeepAliveButtonStyle() {
+        if (!::keepAliveBtn.isInitialized) return
         if (ColabKeepAliveService.isRunning) {
             keepAliveBtn.text = "防斷線:開"
             keepAliveBtn.setBackgroundColor(Color.parseColor("#1D3326"))
