@@ -128,9 +128,12 @@ export async function translatePromptToEnglish(rawPrompt: string): Promise<{
       const nextStreak = getFailStreak() + 1;
       setFailStreak(nextStreak);
       const errText = await res.text().catch(() => '');
+      const isAuthError = res.status === 401 || res.status === 403;
       const isHardLimitOrRemoved =
         res.status === 402 || res.status === 404 || res.status === 429 || res.status === 400;
-      if (isHardLimitOrRemoved || nextStreak >= 2) {
+      if (isAuthError) {
+        warningMessage = `⚠️ OpenRouter API Key 無效或已失效 (HTTP ${res.status})，請檢查「OpenRouter 翻譯引擎設定」中的金鑰是否為有效的 sk-or-v1-... 金鑰（目前暫時改用備援翻譯）。`;
+      } else if (isHardLimitOrRemoved || nextStreak >= 2) {
         warningMessage = `⚠️ OpenRouter 模型 (${openRouterModel}) 發生額度上限、已下架或連續失敗 (HTTP ${res.status})，已暫時改用備援翻譯。請回到對話叫我重新產出免費模型清單更換！${errText ? ` [${errText.slice(0, 120)}]` : ''}`;
       }
     } catch (err) {
