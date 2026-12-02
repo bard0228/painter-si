@@ -42,7 +42,7 @@ export async function generateStoryboardWithGemini(params: {
     throw new Error('請先輸入故事大綱');
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
+  const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
   const systemPrompt = [
     '你是一位專業電影分鏡導演與 AI 影像提示詞設計師。',
@@ -81,15 +81,23 @@ export async function generateStoryboardWithGemini(params: {
     },
   };
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  let res: Response | null = null;
+  for (const model of models) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    const attempt = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    res = attempt;
+    if (attempt.ok || attempt.status !== 404) {
+      break;
+    }
+  }
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`Gemini API 錯誤 (${res.status}): ${errText || res.statusText}`);
+  if (!res || !res.ok) {
+    const errText = res ? await res.text().catch(() => '') : '';
+    throw new Error(`Gemini API 錯誤 (${res?.status ?? 500}): ${errText || res?.statusText || '未知錯誤'}`);
   }
 
   const json = await res.json();

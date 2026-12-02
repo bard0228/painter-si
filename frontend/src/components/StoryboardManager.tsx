@@ -279,7 +279,7 @@ export const StoryboardManager: React.FC<StoryboardManagerProps> = ({ user }) =>
       <div className="dj-surface-card p-4 space-y-3.5">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
           <span className="text-xs tracking-widest text-[#9A9E9C]">STORY GENERATOR</span>
-          <span className="dj-tnum text-[11px] text-[#6E7371]">GEMINI 2.5 FLASH</span>
+          <span className="dj-tnum text-[11px] text-[#6E7371]">GEMINI 3.5 FLASH LITE</span>
         </div>
 
         <label className="block space-y-1.5">
