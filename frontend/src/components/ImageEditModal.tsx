@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RenderJob, StylePreset } from '../types/domain';
+import {
+  ANIME_CHECKPOINT,
+  FLUX_CHECKPOINT,
+  REALISTIC_CHECKPOINT,
+} from '../data/defaultStylePresets';
 import { translatePromptToEnglish } from '../services/promptTranslator';
 import { ArchSelect } from './ArchSelect';
 
@@ -30,6 +35,7 @@ export const ImageEditModal: React.FC<ImageEditModalProps> = ({
   const [mode, setMode] = useState<'img2img' | 'inpaint'>('img2img');
   const [prompt, setPrompt] = useState('');
   const [presetId, setPresetId] = useState(defaultPresetId);
+  const [checkpointOverride, setCheckpointOverride] = useState<string>('');
   const [denoise, setDenoise] = useState(0.45);
   const [brushSize, setBrushSize] = useState(28);
   const [hasPainted, setHasPainted] = useState(false);
@@ -46,6 +52,7 @@ export const ImageEditModal: React.FC<ImageEditModalProps> = ({
     setMode('img2img');
     setPrompt('');
     setPresetId(sourceJob.stylePresetId || defaultPresetId);
+    setCheckpointOverride(sourceJob.checkpointName || '');
     setDenoise(0.45);
     setHasPainted(false);
     setError(null);
@@ -183,10 +190,13 @@ export const ImageEditModal: React.FC<ImageEditModalProps> = ({
     try {
       const { englishPrompt } = await translatePromptToEnglish(prompt);
       const maskBase64 = mode === 'inpaint' ? exportBinaryMaskPng() : null;
+      const effectivePreset: StylePreset = checkpointOverride
+        ? { ...selectedPreset, checkpointName: checkpointOverride }
+        : selectedPreset;
       await onSubmitEdit({
         sourceJob,
         prompt: englishPrompt,
-        stylePreset: selectedPreset,
+        stylePreset: effectivePreset,
         denoise,
         maskBase64,
       });
@@ -307,6 +317,29 @@ export const ImageEditModal: React.FC<ImageEditModalProps> = ({
               value={selectedPreset?.id || ''}
               onChange={setPresetId}
               options={presets.map((p) => ({ value: p.id, label: p.name }))}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-xs text-[#9A9E9C] block">主力底模 (Checkpoint)</span>
+            <ArchSelect
+              value={checkpointOverride}
+              onChange={setCheckpointOverride}
+              options={[
+                {
+                  value: '',
+                  label: `跟隨風格預設（${
+                    selectedPreset?.checkpointName === FLUX_CHECKPOINT
+                      ? 'FLUX.1-dev FP8'
+                      : selectedPreset?.checkpointName === REALISTIC_CHECKPOINT
+                        ? 'RealVisXL V5.0'
+                        : 'Animagine XL 3.1'
+                  }）`,
+                },
+                { value: FLUX_CHECKPOINT, label: 'FLUX.1-dev FP8（寫實人像 / 風景天花板）' },
+                { value: REALISTIC_CHECKPOINT, label: 'RealVisXL V5.0（SDXL 最強寫實 / 相容 LoRA）' },
+                { value: ANIME_CHECKPOINT, label: 'Animagine XL 3.1（動漫 / 光影 / 插畫天花板）' },
+              ]}
             />
           </div>
 

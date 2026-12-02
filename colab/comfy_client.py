@@ -459,6 +459,13 @@ def build_edit_workflow(
         "inputs": {"text": "" if is_flux else negative, "clip": clip_ref},
     }
 
+    if is_flux:
+        workflow["15"] = {
+            "class_type": "FluxGuidance",
+            "inputs": {"conditioning": ["2", 0], "guidance": 3.5},
+        }
+        workflow["5"]["inputs"]["positive"] = ["15", 0]
+
     return workflow
 
 
