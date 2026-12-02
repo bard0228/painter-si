@@ -626,8 +626,13 @@ def run_comfyui_edit(
     return _submit_and_fetch_image(job_id, workflow, comfy_url=comfy_url, output_dir=output_dir)
 
 
-HIGH_VRAM_I2V_MODEL = os.getenv("HUISHI_I2V_HIGH", "wan2.1_i2v_720p_14B_fp16.safetensors")
-LOW_VRAM_I2V_MODEL = os.getenv("HUISHI_I2V_LOW", "wan2.1_i2v_480p_1.3B_fp8.safetensors")
+WAN21_I2V_UNET = os.getenv("HUISHI_WAN21_UNET", "wan2.1_i2v_480p_14B_fp8_e4m3fn.safetensors")
+WAN21_CLIP = os.getenv("HUISHI_WAN21_CLIP", "umt5_xxl_fp8_e4m3fn_scaled.safetensors")
+WAN21_VAE = os.getenv("HUISHI_WAN21_VAE", "wan_2.1_vae.safetensors")
+WAN21_CLIP_VISION = os.getenv("HUISHI_WAN21_CLIP_VISION", "clip_vision_h.safetensors")
+
+LTXV_CKPT = os.getenv("HUISHI_LTXV_CKPT", "ltx-video-2b-v0.9.5.safetensors")
+LTXV_CLIP = os.getenv("HUISHI_LTXV_CLIP", "t5xxl_fp8_e4m3fn.safetensors")
 
 
 def build_i2v_workflow(
@@ -636,20 +641,114 @@ def build_i2v_workflow(
     video_style_preset: Optional[dict[str, Any]] = None,
     vram_mode: str = "low_vram",
     seed: Optional[int] = None,
+    i2v_engine: str = "ltxv",
 ) -> dict[str, Any]:
-    """Build ComfyUI Image-to-Video workflow adapted to high_vram vs low_vram."""
+    """
+    Build real ComfyUI Image-to-Video workflow:
+    - 'wan21': Wan 2.1 I2V 480p 14B FP8 (highest motion quality, recommended on L4)
+    - 'ltxv':  LTX-Video 2B v0.9.5 I2V (fast lightweight real animation, T4/L4 compatible)
+    """
     preset = video_style_preset or {}
-    pos_tpl = preset.get("positivePromptTemplate") or "{prompt}, smooth cinematic motion"
+    pos_tpl = preset.get("positivePromptTemplate") or "{prompt}, smooth natural motion, cinematic camera"
     positive = pos_tpl.replace("{prompt}", prompt_text) if "{prompt}" in pos_tpl else f"{prompt_text}, {pos_tpl}"
-    negative = preset.get("negativePromptTemplate") or "flickering, morphing, distorted, blurry"
-    sampler = preset.get("sampler") or "euler"
-    steps = int(preset.get("steps") or 20)
-    cfg = float(preset.get("cfgScale") or 6.0)
-    is_high = vram_mode == "high_vram"
-    model_name = HIGH_VRAM_I2V_MODEL if is_high else LOW_VRAM_I2V_MODEL
-    width, height = (1024, 576) if is_high else (768, 432)
+    negative = preset.get("negativePromptTemplate") or "static, frozen, blurry, distorted, morphing, low quality"
     actual_seed = seed if seed is not None else int(time.time() * 1000) % (2**31 - 1)
+    engine = "wan21" if str(i2v_engine).lower() == "wan21" else "ltxv"
 
+    if engine == "wan21":
+        width, height = (832, 480)
+        return {
+            "1": {
+                "class_type": "LoadImage",
+                "inputs": {"image": uploaded_image_name},
+            },
+            "2": {
+                "class_type": "UNETLoader",
+                "inputs": {
+                    "unet_name": WAN21_I2V_UNET,
+                    "weight_dtype": "fp8_e4m3fn",
+                },
+            },
+            "3": {
+                "class_type": "CLIPLoader",
+                "inputs": {
+                    "clip_name": WAN21_CLIP,
+                    "type": "wan",
+                },
+            },
+            "4": {
+                "class_type": "VAELoader",
+                "inputs": {"vae_name": WAN21_VAE},
+            },
+            "5": {
+                "class_type": "CLIPVisionLoader",
+                "inputs": {"clip_name": WAN21_CLIP_VISION},
+            },
+            "6": {
+                "class_type": "CLIPVisionEncode",
+                "inputs": {
+                    "clip_vision": ["5", 0],
+                    "image": ["1", 0],
+                    "crop": "none",
+                },
+            },
+            "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {"text": positive, "clip": ["3", 0]},
+            },
+            "8": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {"text": negative, "clip": ["3", 0]},
+            },
+            "9": {
+                "class_type": "WanImageToVideo",
+                "inputs": {
+                    "positive": ["7", 0],
+                    "negative": ["8", 0],
+                    "vae": ["4", 0],
+                    "start_image": ["1", 0],
+                    "clip_vision_output": ["6", 0],
+                    "width": width,
+                    "height": height,
+                    "length": 49,
+                    "batch_size": 1,
+                },
+            },
+            "10": {
+                "class_type": "KSampler",
+                "inputs": {
+                    "seed": actual_seed,
+                    "steps": 20,
+                    "cfg": 6.0,
+                    "sampler_name": "uni_pc",
+                    "scheduler": "simple",
+                    "denoise": 1.0,
+                    "model": ["2", 0],
+                    "positive": ["9", 0],
+                    "negative": ["9", 1],
+                    "latent_image": ["9", 2],
+                },
+            },
+            "11": {
+                "class_type": "VAEDecode",
+                "inputs": {"samples": ["10", 0], "vae": ["4", 0]},
+            },
+            "12": {
+                "class_type": "VHS_VideoCombine",
+                "inputs": {
+                    "images": ["11", 0],
+                    "frame_rate": 16,
+                    "loop_count": 0,
+                    "filename_prefix": "huishi_wan21",
+                    "format": "video/h264-mp4",
+                    "pingpong": False,
+                    "save_output": True,
+                },
+            },
+        }
+
+    # Default / Fast engine: LTX-Video 2B v0.9.5 I2V
+    width, height = (768, 512)
     return {
         "1": {
             "class_type": "LoadImage",
@@ -657,55 +756,74 @@ def build_i2v_workflow(
         },
         "2": {
             "class_type": "CheckpointLoaderSimple",
-            "inputs": {"ckpt_name": model_name},
+            "inputs": {"ckpt_name": LTXV_CKPT},
         },
         "3": {
-            "class_type": "CLIPTextEncode",
-            "inputs": {"text": positive, "clip": ["2", 1]},
+            "class_type": "CLIPLoader",
+            "inputs": {
+                "clip_name": LTXV_CLIP,
+                "type": "ltxv",
+            },
         },
         "4": {
             "class_type": "CLIPTextEncode",
-            "inputs": {"text": negative, "clip": ["2", 1]},
+            "inputs": {"text": positive, "clip": ["3", 0]},
         },
         "5": {
-            "class_type": "WanImageToVideo",
-            "inputs": {
-                "positive": ["3", 0],
-                "negative": ["4", 0],
-                "vae": ["2", 2],
-                "start_image": ["1", 0],
-                "width": width,
-                "height": height,
-                "length": 49,
-                "batch_size": 1,
-            },
+            "class_type": "CLIPTextEncode",
+            "inputs": {"text": negative, "clip": ["3", 0]},
         },
         "6": {
-            "class_type": "KSampler",
+            "class_type": "LTXVImgToVideo",
             "inputs": {
-                "seed": actual_seed,
-                "steps": steps,
-                "cfg": cfg,
-                "sampler_name": sampler,
-                "scheduler": "normal",
-                "denoise": 1.0,
-                "model": ["2", 0],
-                "positive": ["5", 0],
-                "negative": ["5", 1],
-                "latent_image": ["5", 2],
+                "positive": ["4", 0],
+                "negative": ["5", 0],
+                "vae": ["2", 2],
+                "image": ["1", 0],
+                "width": width,
+                "height": height,
+                "length": 65,
+                "batch_size": 1,
+                "strength": 0.9,
             },
         },
         "7": {
-            "class_type": "VAEDecode",
-            "inputs": {"samples": ["6", 0], "vae": ["2", 2]},
+            "class_type": "LTXVConditioning",
+            "inputs": {
+                "positive": ["6", 0],
+                "negative": ["6", 1],
+                "frame_rate": 24.0,
+            },
         },
         "8": {
+            "class_type": "KSampler",
+            "inputs": {
+                "seed": actual_seed,
+                "steps": 25,
+                "cfg": 3.5,
+                "sampler_name": "euler",
+                "scheduler": "normal",
+                "denoise": 1.0,
+                "model": ["2", 0],
+                "positive": ["7", 0],
+                "negative": ["7", 1],
+                "latent_image": ["6", 2],
+            },
+        },
+        "9": {
+            "class_type": "VAEDecode",
+            "inputs": {"samples": ["8", 0], "vae": ["2", 2]},
+        },
+        "10": {
             "class_type": "VHS_VideoCombine",
             "inputs": {
-                "images": ["7", 0],
-                "frame_rate": 16,
+                "images": ["9", 0],
+                "frame_rate": 24,
+                "loop_count": 0,
+                "filename_prefix": "huishi_ltxv",
                 "format": "video/h264-mp4",
-                "filename_prefix": "huishi_i2v",
+                "pingpong": False,
+                "save_output": True,
             },
         },
     }
@@ -732,40 +850,6 @@ def upload_image_to_comfyui(image_path: Path, comfy_url: str = COMFYUI_URL) -> s
     return data.get("name", image_path.name)
 
 
-def generate_ken_burns_mp4(
-    keyframe_path: Path,
-    out_mp4_path: Path,
-    duration_sec: float = 3.0,
-    fps: int = 24,
-) -> Path:
-    """Create a smooth Ken Burns zoom-in MP4 from keyframe PNG using FFmpeg."""
-    out_mp4_path.parent.mkdir(parents=True, exist_ok=True)
-    frames = max(24, int(duration_sec * fps))
-    vf = (
-        f"scale=1280:720:force_original_aspect_ratio=increase,"
-        f"crop=1280:720,"
-        f"zoompan=z='min(zoom+0.0015,1.12)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps={fps},"
-        f"format=yuv420p"
-    )
-    cmd = [
-        "ffmpeg",
-        "-y",
-        "-i",
-        str(keyframe_path),
-        "-vf",
-        vf,
-        "-t",
-        f"{duration_sec:.2f}",
-        "-c:v",
-        "libx264",
-        "-pix_fmt",
-        "yuv420p",
-        str(out_mp4_path),
-    ]
-    subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return out_mp4_path
-
-
 def run_comfyui_i2v(
     job_id: str,
     shot_id: str,
@@ -773,64 +857,65 @@ def run_comfyui_i2v(
     prompt_text: str,
     video_style_preset: Optional[dict[str, Any]] = None,
     vram_mode: str = "low_vram",
+    i2v_engine: str = "ltxv",
     comfy_url: str = COMFYUI_URL,
     output_dir: Path = OUTPUT_DIR,
 ) -> dict[str, str]:
-    """ADR-03: Run ComfyUI I2V (with FFmpeg Ken Burns fallback when Wan2.1/VHS is unavailable)."""
+    """ADR-03: Unload previous model via /free, then run real ComfyUI I2V (Wan 2.1 or LTX-Video)."""
     keyframe_path = output_dir / keyframe_drive_path
     videos_dir = output_dir / "videos"
     videos_dir.mkdir(parents=True, exist_ok=True)
     rel_path = f"videos/{job_id}_{shot_id}.mp4"
     out_mp4_path = output_dir / rel_path
 
-    try:
-        free_comfyui_vram(comfy_url)
-        uploaded_name = upload_image_to_comfyui(keyframe_path, comfy_url=comfy_url)
-        workflow = build_i2v_workflow(
-            uploaded_image_name=uploaded_name,
-            prompt_text=prompt_text,
-            video_style_preset=video_style_preset,
-            vram_mode=vram_mode,
-        )
+    free_comfyui_vram(comfy_url)
+    uploaded_name = upload_image_to_comfyui(keyframe_path, comfy_url=comfy_url)
+    workflow = build_i2v_workflow(
+        uploaded_image_name=uploaded_name,
+        prompt_text=prompt_text,
+        video_style_preset=video_style_preset,
+        vram_mode=vram_mode,
+        i2v_engine=i2v_engine,
+    )
 
-        payload = json.dumps({"prompt": workflow, "client_id": f"huishi-{job_id}-{shot_id}"}).encode("utf-8")
-        req = urllib.request.Request(
-            f"{comfy_url}/prompt",
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            prompt_id = json.loads(resp.read().decode("utf-8"))["prompt_id"]
+    payload = json.dumps({"prompt": workflow, "client_id": f"huishi-{job_id}-{shot_id}"}).encode("utf-8")
+    req = urllib.request.Request(
+        f"{comfy_url}/prompt",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        prompt_id = json.loads(resp.read().decode("utf-8"))["prompt_id"]
 
-        video_meta = None
-        for _ in range(300):
-            with urllib.request.urlopen(f"{comfy_url}/history/{prompt_id}", timeout=15) as hresp:
-                history = json.loads(hresp.read().decode("utf-8"))
-            if prompt_id in history:
-                outputs = history[prompt_id].get("outputs", {})
-                for node_out in outputs.values():
-                    gifs = node_out.get("gifs") or node_out.get("videos") or []
-                    if gifs:
-                        video_meta = gifs[0]
-                        break
-                if video_meta:
+    video_meta = None
+    for _ in range(400):
+        with urllib.request.urlopen(f"{comfy_url}/history/{prompt_id}", timeout=15) as hresp:
+            history = json.loads(hresp.read().decode("utf-8"))
+        if prompt_id in history:
+            status_info = history[prompt_id].get("status", {})
+            if status_info.get("status_str") == "error":
+                raise RuntimeError(f"ComfyUI I2V ({i2v_engine}) 執行失敗，請確認 Cell 3 模型與顯存狀態")
+            outputs = history[prompt_id].get("outputs", {})
+            for node_out in outputs.values():
+                gifs = node_out.get("gifs") or node_out.get("videos") or []
+                if gifs:
+                    video_meta = gifs[0]
                     break
-            time.sleep(1.5)
+            if video_meta:
+                break
+        time.sleep(1.5)
 
-        if not video_meta:
-            raise TimeoutError(f"ComfyUI I2V prompt {prompt_id} did not produce output video")
+    if not video_meta:
+        raise TimeoutError(f"ComfyUI I2V ({i2v_engine}) prompt {prompt_id} did not produce output video")
 
-        query = urllib.parse.urlencode({
-            "filename": video_meta["filename"],
-            "subfolder": video_meta.get("subfolder", ""),
-            "type": video_meta.get("type", "output"),
-        })
-        with urllib.request.urlopen(f"{comfy_url}/view?{query}", timeout=60) as vresp:
-            raw_mp4 = vresp.read()
+    query = urllib.parse.urlencode({
+        "filename": video_meta["filename"],
+        "subfolder": video_meta.get("subfolder", ""),
+        "type": video_meta.get("type", "output"),
+    })
+    with urllib.request.urlopen(f"{comfy_url}/view?{query}", timeout=60) as vresp:
+        raw_mp4 = vresp.read()
 
-        out_mp4_path.write_bytes(raw_mp4)
-        return {"video_path": rel_path}
-    except Exception:
-        generate_ken_burns_mp4(keyframe_path=keyframe_path, out_mp4_path=out_mp4_path)
-        return {"video_path": rel_path}
+    out_mp4_path.write_bytes(raw_mp4)
+    return {"video_path": rel_path}

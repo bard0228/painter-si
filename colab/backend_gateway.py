@@ -7,6 +7,7 @@ Ticket #3: 單張生圖管線 (/render/image) 與 Range Request 媒體串流 (/m
 
 from __future__ import annotations
 
+import base64
 import mimetypes
 import os
 import threading
@@ -399,6 +400,19 @@ class RenderStoryboardRequest(BaseModel):
     reference_images: list[str] = []
     reference_mode: str = "face"
     reference_weight: float = 0.75
+    i2v_engine: str = "ltxv"
+
+
+def _load_keyframe_as_b64(rel_path: Optional[str]) -> Optional[str]:
+    if not rel_path:
+        return None
+    try:
+        full_path = comfy_client.OUTPUT_DIR / rel_path
+        if full_path.is_file():
+            return base64.b64encode(full_path.read_bytes()).decode("ascii")
+    except Exception:
+        return None
+    return None
 
 
 def _execute_storyboard_batch_job(req: RenderStoryboardRequest) -> None:
@@ -419,6 +433,9 @@ def _execute_storyboard_batch_job(req: RenderStoryboardRequest) -> None:
         try:
             gpu_info = detect_gpu_vram()
             vram_mode = gpu_info["vram_mode"]
+            anchor_ref_b64: Optional[str] = (
+                _load_keyframe_as_b64(shots[0].get("keyframeImagePath")) if shots else None
+            )
 
             for idx, shot in enumerate(shots):
                 shot_id = shot.get("id", f"shot-{idx + 1}")
@@ -434,6 +451,8 @@ def _execute_storyboard_batch_job(req: RenderStoryboardRequest) -> None:
                     and shot.get("keyframeImagePath")
                     and shot.get("videoPath")
                 ):
+                    if idx == 0 and not anchor_ref_b64:
+                        anchor_ref_b64 = _load_keyframe_as_b64(shot.get("keyframeImagePath"))
                     continue
 
                 shot["status"] = "processing"
@@ -449,7 +468,7 @@ def _execute_storyboard_batch_job(req: RenderStoryboardRequest) -> None:
 
                 prompt_text = shot.get("visualDescription") or "cinematic scene"
 
-                # 1. Keyframe txt2img (with optional multi-image reference lock)
+                # 1. Keyframe txt2img (user reference images OR auto-chain Shot 1 for visual continuity)
                 txt2img_kwargs: dict[str, Any] = {
                     "job_id": f"{req.job_id}_{shot_id}",
                     "prompt_text": prompt_text,
@@ -460,15 +479,22 @@ def _execute_storyboard_batch_job(req: RenderStoryboardRequest) -> None:
                     txt2img_kwargs["reference_images"] = req.reference_images[:4]
                     txt2img_kwargs["reference_mode"] = req.reference_mode
                     txt2img_kwargs["reference_weight"] = req.reference_weight
+                elif idx > 0 and anchor_ref_b64:
+                    txt2img_kwargs["reference_images"] = [anchor_ref_b64]
+                    txt2img_kwargs["reference_mode"] = "subject"
+                    txt2img_kwargs["reference_weight"] = 0.52
+
                 img_res = _txt2img_runner(**txt2img_kwargs)
                 shot["keyframeImagePath"] = img_res["output_drive_path"]
                 shot["keyframeThumbnailBase64"] = img_res["thumbnail_webp"]
+                if idx == 0 and not anchor_ref_b64:
+                    anchor_ref_b64 = _load_keyframe_as_b64(img_res["output_drive_path"])
                 update_storyboard_doc(
                     req.storyboard_id,
                     {"shots": shots, "updatedAt": datetime.now(TAIPEI_TZ).isoformat()},
                 )
 
-                # 2. Image-to-Video I2V (內部強制呼叫 /free 釋放顯存)
+                # 2. Real AI Image-to-Video (Wan 2.1 or LTX-Video, internally calls /free)
                 vid_res = _i2v_runner(
                     job_id=req.job_id,
                     shot_id=shot_id,
@@ -476,6 +502,7 @@ def _execute_storyboard_batch_job(req: RenderStoryboardRequest) -> None:
                     prompt_text=prompt_text,
                     video_style_preset=vid_preset,
                     vram_mode=vram_mode,
+                    i2v_engine=req.i2v_engine,
                 )
                 shot["videoPath"] = vid_res["video_path"]
                 shot["status"] = "completed"

@@ -242,6 +242,7 @@ export async function submitStoryboardBatchJob(params: {
   referenceImages?: string[];
   referenceMode?: 'face' | 'subject';
   referenceWeight?: number;
+  i2vEngine?: 'ltxv' | 'wan21';
 }): Promise<RenderJob> {
   const {
     useCloud,
@@ -253,6 +254,7 @@ export async function submitStoryboardBatchJob(params: {
     referenceImages = [],
     referenceMode = 'face',
     referenceWeight = 0.75,
+    i2vEngine = 'ltxv',
   } = params;
   const ts = nowTaipeiIso();
   const jobId = `job-sb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -300,6 +302,7 @@ export async function submitStoryboardBatchJob(params: {
       reference_images: referenceImages.slice(0, 4),
       reference_mode: referenceMode,
       reference_weight: referenceWeight,
+      i2v_engine: i2vEngine,
     }),
   });
 

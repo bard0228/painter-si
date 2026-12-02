@@ -32,6 +32,7 @@ export const BatchRenderQueue: React.FC<BatchRenderQueueProps> = ({
   const [refImages, setRefImages] = useState<string[]>([]);
   const [refMode, setRefMode] = useState<ReferenceMode>('face');
   const [refWeight, setRefWeight] = useState<number>(0.75);
+  const [i2vEngine, setI2vEngine] = useState<'ltxv' | 'wan21'>('ltxv');
   const [submitting, setSubmitting] = useState(false);
   const [rerollTarget, setRerollTarget] = useState<Shot | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -129,6 +130,7 @@ export const BatchRenderQueue: React.FC<BatchRenderQueueProps> = ({
         referenceImages: refImages,
         referenceMode: refMode,
         referenceWeight: refWeight,
+        i2vEngine,
       });
       if (!useCloud) {
         setJobs((prev) => [created, ...prev]);
@@ -184,6 +186,44 @@ export const BatchRenderQueue: React.FC<BatchRenderQueueProps> = ({
               label: `${b.title} (${b.shots.length} 鏡)`,
             }))}
           />
+        </div>
+
+        <div className="space-y-1.5">
+          <span className="text-xs text-[#9A9E9C] block">AI 真動畫引擎 (Image-to-Video)</span>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(
+              [
+                { id: 'ltxv' as const, title: 'LTX-Video 極速', sub: '輕量快算 · T4/L4' },
+                { id: 'wan21' as const, title: 'Wan 2.1 電影級', sub: '最強動作 · 推薦 L4' },
+              ] as const
+            ).map((opt) => {
+              const active = i2vEngine === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setI2vEngine(opt.id)}
+                  className={`min-h-[48px] px-2.5 py-1.5 border text-left transition-all active:scale-[0.96] ${
+                    active
+                      ? 'bg-[#F4F4F0] text-[#0E0F12] border-[#F4F4F0]'
+                      : 'bg-[#0E0F12] text-[#9A9E9C] border-white/14 hover:border-white/30'
+                  }`}
+                >
+                  <span className="block text-xs font-medium">{opt.title}</span>
+                  <span
+                    className={`dj-tnum block text-[10px] ${
+                      active ? 'text-[#0E0F12]/70' : 'text-[#6E7371]'
+                    }`}
+                  >
+                    {opt.sub}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[10px] text-[#6E7371]">
+            未上傳參考圖時，第 2～N 鏡會自動鎖定第 1 鏡主體與場景以維持連貫性。
+          </p>
         </div>
 
         <ReferenceImagesPicker
