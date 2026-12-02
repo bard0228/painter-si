@@ -301,21 +301,29 @@ class MainActivity : AppCompatActivity() {
                 resultMsg: Message?
             ): Boolean {
                 val parent = view ?: return false
+                val dialog = android.app.Dialog(
+                    this@MainActivity,
+                    android.R.style.Theme_Black_NoTitleBar_Fullscreen
+                )
                 val popup = WebView(this@MainActivity).apply {
+                    setBackgroundColor(Color.parseColor("#0E0F12"))
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    settings.databaseEnabled = true
                     settings.userAgentString = parent.settings.userAgentString
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(
-                            popupView: WebView?,
-                            request: WebResourceRequest?
-                        ): Boolean {
-                            val targetUrl = request?.url?.toString() ?: return false
-                            parent.loadUrl(targetUrl)
-                            return true
+                    webViewClient = WebViewClient()
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onCloseWindow(window: WebView?) {
+                            dialog.dismiss()
+                            destroy()
                         }
                     }
                 }
+                dialog.setContentView(popup)
+                dialog.setOnCancelListener { popup.destroy() }
+                dialog.show()
                 val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
                 transport.webView = popup
                 resultMsg.sendToTarget()

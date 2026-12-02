@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from './config/firebase';
 import { checkBackendGatewayHealth, subscribeGatewayConfig } from './services/gatewayService';
 import type { BackendGatewayHealth, GatewayConfig } from './types/domain';
@@ -72,6 +79,10 @@ export function App() {
       setAuthLoading(false);
       return;
     }
+    getRedirectResult(auth).catch((err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMessage(`登入失敗：${msg}`);
+    });
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setAuthLoading(false);
@@ -127,8 +138,17 @@ export function App() {
   const handleLogin = async () => {
     if (!auth) return;
     setErrorMessage(null);
+    const bridge = (
+      window as unknown as {
+        PainterSiNative?: { isNativeApp?: () => boolean };
+      }
+    ).PainterSiNative;
     try {
-      await signInWithPopup(auth, googleProvider);
+      if (bridge?.isNativeApp?.()) {
+        await signInWithRedirect(auth, googleProvider);
+      } else {
+        await signInWithPopup(auth, googleProvider);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setErrorMessage(`登入失敗：${msg}`);
