@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.PainterSi" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#0E0F12</item>
+        <item name="android:statusBarColor">#0E0F12</item>
+        <item name="android:navigationBarColor">#181A1E</item>
+    </style>
+</resources>
