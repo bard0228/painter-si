@@ -128,6 +128,29 @@ class TestBatchStoryboardQueue(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(executed_i2v, ["shot-1"])
 
+    def test_i2v_ken_burns_fallback_when_comfy_unavailable(self) -> None:
+        import tempfile
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            img_dir = out_dir / "images"
+            img_dir.mkdir(parents=True, exist_ok=True)
+            img_path = img_dir / "keyframe.png"
+            Image.new("RGB", (640, 480), color=(40, 80, 120)).save(img_path)
+
+            res = comfy_client.run_comfyui_i2v(
+                job_id="job-kb",
+                shot_id="shot-1",
+                keyframe_drive_path="images/keyframe.png",
+                prompt_text="elephant eating ramen",
+                comfy_url="http://127.0.0.1:9999",
+                output_dir=out_dir,
+            )
+            mp4_path = out_dir / res["video_path"]
+            self.assertTrue(mp4_path.is_file())
+            self.assertGreater(mp4_path.stat().st_size, 1000)
+
 
 if __name__ == "__main__":
     unittest.main()

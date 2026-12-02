@@ -5,6 +5,7 @@ import { subscribeStoryboards } from '../services/storyboardService';
 import { subscribeStylePresets } from '../services/stylePresetService';
 import {
   buildMediaUrl,
+  fetchRenderJobsOnce,
   subscribeRenderJobs,
   submitStoryboardBatchJob,
 } from '../services/renderJobService';
@@ -73,7 +74,25 @@ export const BatchRenderQueue: React.FC<BatchRenderQueueProps> = ({
       (items) => setJobs(items.filter((j) => j.kind === 'storyboard_batch')),
       (err) => setError(`讀取批次任務失敗：${err.message}`)
     );
-    return () => unsub();
+
+    const syncOnResume = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchRenderJobsOnce(useCloud)
+          .then((items) => setJobs(items.filter((j) => j.kind === 'storyboard_batch')))
+          .catch(() => {});
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncOnResume);
+    window.addEventListener('focus', syncOnResume);
+    window.addEventListener('online', syncOnResume);
+
+    return () => {
+      unsub();
+      document.removeEventListener('visibilitychange', syncOnResume);
+      window.removeEventListener('focus', syncOnResume);
+      window.removeEventListener('online', syncOnResume);
+    };
   }, [useCloud]);
 
   const activeBoard = useMemo(
@@ -201,6 +220,9 @@ export const BatchRenderQueue: React.FC<BatchRenderQueueProps> = ({
                 style={{ width: `${Math.min(100, Math.max(0, latestJob.progress))}%` }}
               />
             </div>
+            {latestJob.errorMessage && (
+              <p className="text-xs text-[#B86B4B] break-all pt-1">{latestJob.errorMessage}</p>
+            )}
           </div>
         )}
       </div>

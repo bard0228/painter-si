@@ -11,6 +11,7 @@ import base64
 import io
 import json
 import os
+import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -731,6 +732,40 @@ def upload_image_to_comfyui(image_path: Path, comfy_url: str = COMFYUI_URL) -> s
     return data.get("name", image_path.name)
 
 
+def generate_ken_burns_mp4(
+    keyframe_path: Path,
+    out_mp4_path: Path,
+    duration_sec: float = 3.0,
+    fps: int = 24,
+) -> Path:
+    """Create a smooth Ken Burns zoom-in MP4 from keyframe PNG using FFmpeg."""
+    out_mp4_path.parent.mkdir(parents=True, exist_ok=True)
+    frames = max(24, int(duration_sec * fps))
+    vf = (
+        f"scale=1280:720:force_original_aspect_ratio=increase,"
+        f"crop=1280:720,"
+        f"zoompan=z='min(zoom+0.0015,1.12)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps={fps},"
+        f"format=yuv420p"
+    )
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        str(keyframe_path),
+        "-vf",
+        vf,
+        "-t",
+        f"{duration_sec:.2f}",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        str(out_mp4_path),
+    ]
+    subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return out_mp4_path
+
+
 def run_comfyui_i2v(
     job_id: str,
     shot_id: str,
@@ -741,54 +776,61 @@ def run_comfyui_i2v(
     comfy_url: str = COMFYUI_URL,
     output_dir: Path = OUTPUT_DIR,
 ) -> dict[str, str]:
-    """ADR-03: Unload previous model via /free, then run ComfyUI I2V and save MP4 to Drive."""
-    free_comfyui_vram(comfy_url)
-    uploaded_name = upload_image_to_comfyui(output_dir / keyframe_drive_path, comfy_url=comfy_url)
-    workflow = build_i2v_workflow(
-        uploaded_image_name=uploaded_name,
-        prompt_text=prompt_text,
-        video_style_preset=video_style_preset,
-        vram_mode=vram_mode,
-    )
-
-    payload = json.dumps({"prompt": workflow, "client_id": f"huishi-{job_id}-{shot_id}"}).encode("utf-8")
-    req = urllib.request.Request(
-        f"{comfy_url}/prompt",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        prompt_id = json.loads(resp.read().decode("utf-8"))["prompt_id"]
-
-    video_meta = None
-    for _ in range(300):
-        with urllib.request.urlopen(f"{comfy_url}/history/{prompt_id}", timeout=15) as hresp:
-            history = json.loads(hresp.read().decode("utf-8"))
-        if prompt_id in history:
-            outputs = history[prompt_id].get("outputs", {})
-            for node_out in outputs.values():
-                gifs = node_out.get("gifs") or node_out.get("videos") or []
-                if gifs:
-                    video_meta = gifs[0]
-                    break
-            if video_meta:
-                break
-        time.sleep(1.5)
-
-    if not video_meta:
-        raise TimeoutError(f"ComfyUI I2V prompt {prompt_id} did not produce output video")
-
-    query = urllib.parse.urlencode({
-        "filename": video_meta["filename"],
-        "subfolder": video_meta.get("subfolder", ""),
-        "type": video_meta.get("type", "output"),
-    })
-    with urllib.request.urlopen(f"{comfy_url}/view?{query}", timeout=60) as vresp:
-        raw_mp4 = vresp.read()
-
+    """ADR-03: Run ComfyUI I2V (with FFmpeg Ken Burns fallback when Wan2.1/VHS is unavailable)."""
+    keyframe_path = output_dir / keyframe_drive_path
     videos_dir = output_dir / "videos"
     videos_dir.mkdir(parents=True, exist_ok=True)
     rel_path = f"videos/{job_id}_{shot_id}.mp4"
-    (output_dir / rel_path).write_bytes(raw_mp4)
-    return {"video_path": rel_path}
+    out_mp4_path = output_dir / rel_path
+
+    try:
+        free_comfyui_vram(comfy_url)
+        uploaded_name = upload_image_to_comfyui(keyframe_path, comfy_url=comfy_url)
+        workflow = build_i2v_workflow(
+            uploaded_image_name=uploaded_name,
+            prompt_text=prompt_text,
+            video_style_preset=video_style_preset,
+            vram_mode=vram_mode,
+        )
+
+        payload = json.dumps({"prompt": workflow, "client_id": f"huishi-{job_id}-{shot_id}"}).encode("utf-8")
+        req = urllib.request.Request(
+            f"{comfy_url}/prompt",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            prompt_id = json.loads(resp.read().decode("utf-8"))["prompt_id"]
+
+        video_meta = None
+        for _ in range(300):
+            with urllib.request.urlopen(f"{comfy_url}/history/{prompt_id}", timeout=15) as hresp:
+                history = json.loads(hresp.read().decode("utf-8"))
+            if prompt_id in history:
+                outputs = history[prompt_id].get("outputs", {})
+                for node_out in outputs.values():
+                    gifs = node_out.get("gifs") or node_out.get("videos") or []
+                    if gifs:
+                        video_meta = gifs[0]
+                        break
+                if video_meta:
+                    break
+            time.sleep(1.5)
+
+        if not video_meta:
+            raise TimeoutError(f"ComfyUI I2V prompt {prompt_id} did not produce output video")
+
+        query = urllib.parse.urlencode({
+            "filename": video_meta["filename"],
+            "subfolder": video_meta.get("subfolder", ""),
+            "type": video_meta.get("type", "output"),
+        })
+        with urllib.request.urlopen(f"{comfy_url}/view?{query}", timeout=60) as vresp:
+            raw_mp4 = vresp.read()
+
+        out_mp4_path.write_bytes(raw_mp4)
+        return {"video_path": rel_path}
+    except Exception:
+        generate_ken_burns_mp4(keyframe_path=keyframe_path, out_mp4_path=out_mp4_path)
+        return {"video_path": rel_path}
