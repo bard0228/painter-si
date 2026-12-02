@@ -153,6 +153,30 @@ class MainActivity : AppCompatActivity() {
         updateKeepAliveButtonStyle()
     }
 
+    private fun makeArchBorder(fillHex: String, strokeHex: String): android.graphics.drawable.GradientDrawable {
+        val px = Math.max(1, (1 * resources.displayMetrics.density).toInt())
+        return android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 0f
+            setColor(Color.parseColor(fillHex))
+            setStroke(px, Color.parseColor(strokeHex))
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachTactileScale(view: View) {
+        view.setOnTouchListener { v, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN ->
+                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start()
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL ->
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+            }
+            false
+        }
+    }
+
     private fun buildColabOverlay(): LinearLayout {
         val dp = resources.displayMetrics.density
         val wrapper = LinearLayout(this).apply {
@@ -162,8 +186,8 @@ class MainActivity : AppCompatActivity() {
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#181A1E"))
-            setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
+            setBackgroundColor(Color.parseColor("#0E0F12"))
+            setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -174,26 +198,28 @@ class MainActivity : AppCompatActivity() {
             this.text = text
             textSize = 11f
             typeface = Typeface.MONOSPACE
+            letterSpacing = 0.08f
             gravity = Gravity.CENTER
             minHeight = (48 * dp).toInt()
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply {
                 marginStart = (3 * dp).toInt()
                 marginEnd = (3 * dp).toInt()
             }
+            attachTactileScale(this)
         }
 
         val backBtn = makeBtn("← 返回 01 閘道", 1.3f).apply {
-            setBackgroundColor(Color.parseColor("#F4F4F0"))
-            setTextColor(Color.parseColor("#0E0F12"))
+            background = makeArchBorder("#181A1E", "#45FFFFFF")
+            setTextColor(Color.parseColor("#F4F4F0"))
             setOnClickListener { hideColabOverlay() }
         }
 
-        keepAliveBtn = makeBtn("防斷線:開", 1.1f).apply {
+        keepAliveBtn = makeBtn("防斷線 · ON", 1.15f).apply {
             setOnClickListener { toggleKeepAliveService() }
         }
 
-        val reloadBtn = makeBtn("重整", 0.7f).apply {
-            setBackgroundColor(Color.parseColor("#0E0F12"))
+        val reloadBtn = makeBtn("重整", 0.65f).apply {
+            background = makeArchBorder("#14171A", "#24FFFFFF")
             setTextColor(Color.parseColor("#9A9E9C"))
             setOnClickListener { colabWebView.reload() }
         }
@@ -202,11 +228,20 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(keepAliveBtn)
         topBar.addView(reloadBtn)
 
+        val divider = View(this).apply {
+            setBackgroundColor(Color.parseColor("#24FFFFFF"))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.max(1, (1 * dp).toInt())
+            )
+        }
+
         colabWebView = createPersistentWebView().apply {
             loadUrl(COLAB_URL)
         }
 
         wrapper.addView(topBar)
+        wrapper.addView(divider)
         wrapper.addView(
             colabWebView,
             LinearLayout.LayoutParams(
@@ -337,13 +372,13 @@ class MainActivity : AppCompatActivity() {
     private fun updateKeepAliveButtonStyle() {
         if (!::keepAliveBtn.isInitialized) return
         if (ColabKeepAliveService.isRunning) {
-            keepAliveBtn.text = "防斷線:開"
-            keepAliveBtn.setBackgroundColor(Color.parseColor("#1D3326"))
-            keepAliveBtn.setTextColor(Color.parseColor("#4C7C62"))
+            keepAliveBtn.text = "防斷線 · ON"
+            keepAliveBtn.background = makeArchBorder("#111E17", "#4C7C62")
+            keepAliveBtn.setTextColor(Color.parseColor("#7EB896"))
         } else {
-            keepAliveBtn.text = "防斷線:關"
-            keepAliveBtn.setBackgroundColor(Color.parseColor("#0E0F12"))
-            keepAliveBtn.setTextColor(Color.parseColor("#B86B4B"))
+            keepAliveBtn.text = "防斷線 · OFF"
+            keepAliveBtn.background = makeArchBorder("#1C1412", "#B86B4B")
+            keepAliveBtn.setTextColor(Color.parseColor("#E29578"))
         }
     }
 
