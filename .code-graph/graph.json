@@ -1,0 +1,945 @@
+{
+  "generated_at": "2026-12-02 17:16:53 (Asia/Taipei)",
+  "root": "huishi-pwa",
+  "stats": {
+    "files": 35,
+    "edges": 72,
+    "communities": 2
+  },
+  "god_nodes": [
+    {
+      "file": "frontend/src/types/domain.ts",
+      "in_degree": 14,
+      "out_degree": 0,
+      "lines": 94
+    },
+    {
+      "file": "frontend/src/config/firebase.ts",
+      "in_degree": 10,
+      "out_degree": 0,
+      "lines": 28
+    },
+    {
+      "file": "frontend/src/data/defaultStylePresets.ts",
+      "in_degree": 8,
+      "out_degree": 1,
+      "lines": 117
+    },
+    {
+      "file": "frontend/src/components/ArchSelect.tsx",
+      "in_degree": 6,
+      "out_degree": 0,
+      "lines": 92
+    },
+    {
+      "file": "frontend/src/services/renderJobService.ts",
+      "in_degree": 4,
+      "out_degree": 3,
+      "lines": 439
+    },
+    {
+      "file": "frontend/src/services/stylePresetService.ts",
+      "in_degree": 4,
+      "out_degree": 3,
+      "lines": 156
+    },
+    {
+      "file": "frontend/src/components/ConfirmDialog.tsx",
+      "in_degree": 4,
+      "out_degree": 0,
+      "lines": 87
+    },
+    {
+      "file": "frontend/src/services/storyboardService.ts",
+      "in_degree": 3,
+      "out_degree": 3,
+      "lines": 96
+    },
+    {
+      "file": "frontend/src/services/geminiStoryboardService.ts",
+      "in_degree": 2,
+      "out_degree": 2,
+      "lines": 137
+    },
+    {
+      "file": "frontend/src/services/promptTranslator.ts",
+      "in_degree": 2,
+      "out_degree": 1,
+      "lines": 70
+    }
+  ],
+  "communities": {
+    "colab": [
+      "colab/backend_gateway.py",
+      "colab/comfy_client.py",
+      "colab/ffmpeg_composer.py",
+      "colab/tests/test_batch_storyboard.py",
+      "colab/tests/test_ffmpeg_compose.py",
+      "colab/tests/test_gateway_auth.py",
+      "colab/tests/test_render_image.py"
+    ],
+    "frontend": [
+      "frontend/index.html",
+      "frontend/public/sw.js",
+      "frontend/src/App.tsx",
+      "frontend/src/components/ArchSelect.tsx",
+      "frontend/src/components/BatchRenderQueue.tsx",
+      "frontend/src/components/ConfirmDialog.tsx",
+      "frontend/src/components/DebugConsoleModal.tsx",
+      "frontend/src/components/ImageEditModal.tsx",
+      "frontend/src/components/ReferenceImagesPicker.tsx",
+      "frontend/src/components/SingleImageStudio.tsx",
+      "frontend/src/components/StoryboardEditor.tsx",
+      "frontend/src/components/StoryboardManager.tsx",
+      "frontend/src/components/StylePresetManager.tsx",
+      "frontend/src/components/WovenDrawer.tsx",
+      "frontend/src/config/firebase.ts",
+      "frontend/src/data/defaultStylePresets.ts",
+      "frontend/src/main.tsx",
+      "frontend/src/services/debugLogService.ts",
+      "frontend/src/services/gatewayService.ts",
+      "frontend/src/services/geminiStoryboardService.ts",
+      "frontend/src/services/promptTranslator.ts",
+      "frontend/src/services/renderJobService.ts",
+      "frontend/src/services/storyboardService.ts",
+      "frontend/src/services/stylePresetService.ts",
+      "frontend/src/types/domain.ts",
+      "frontend/src/utils/android-overscroll.ts",
+      "frontend/src/vite-env.d.ts",
+      "frontend/vite.config.ts"
+    ]
+  },
+  "nodes": {
+    "colab/backend_gateway.py": {
+      "lines": 722,
+      "group": "colab",
+      "symbols": [
+        "DeleteMediaRequest",
+        "RenderEditRequest",
+        "RenderExportRequest",
+        "RenderImageRequest",
+        "RenderStoryboardRequest",
+        "_execute_edit_image_job",
+        "_execute_export_job",
+        "_execute_single_image_job",
+        "_execute_storyboard_batch_job",
+        "_load_keyframe_as_b64",
+        "_verify_token_string",
+        "default_token_verifier",
+        "delete_drive_media",
+        "detect_gpu_vram",
+        "health_check",
+        "init_firebase_admin",
+        "list_available_bgm",
+        "render_edit_image",
+        "render_final_export",
+        "render_single_image",
+        "render_storyboard_batch",
+        "set_edit_runner",
+        "set_i2v_runner",
+        "set_job_updater",
+        "set_storyboard_updater",
+        "set_token_verifier",
+        "set_txt2img_runner",
+        "stream_media",
+        "update_render_job_doc",
+        "update_storyboard_doc",
+        "verify_firebase_token",
+        "verify_media_token"
+      ],
+      "imports": []
+    },
+    "colab/comfy_client.py": {
+      "lines": 940,
+      "group": "colab",
+      "symbols": [
+        "_attach_reference_nodes",
+        "_submit_and_fetch_image",
+        "adapt_sampler_params_for_checkpoint",
+        "build_edit_workflow",
+        "build_i2v_workflow",
+        "build_txt2img_workflow",
+        "compress_to_webp_data_uri",
+        "free_comfyui_vram",
+        "resolve_checkpoint_name",
+        "resolve_dimensions",
+        "run_comfyui_edit",
+        "run_comfyui_i2v",
+        "run_comfyui_txt2img",
+        "upload_image_to_comfyui",
+        "upload_reference_images_to_comfyui"
+      ],
+      "imports": []
+    },
+    "colab/ffmpeg_composer.py": {
+      "lines": 189,
+      "group": "colab",
+      "symbols": [
+        "_format_srt_time",
+        "compose_storyboard_video",
+        "list_bgm_files"
+      ],
+      "imports": []
+    },
+    "colab/tests/test_batch_storyboard.py": {
+      "lines": 153,
+      "group": "colab",
+      "symbols": [
+        "TestBatchStoryboardQueue"
+      ],
+      "imports": []
+    },
+    "colab/tests/test_ffmpeg_compose.py": {
+      "lines": 104,
+      "group": "colab",
+      "symbols": [
+        "TestFfmpegCompose"
+      ],
+      "imports": []
+    },
+    "colab/tests/test_gateway_auth.py": {
+      "lines": 60,
+      "group": "colab",
+      "symbols": [
+        "TestBackendGatewayAuth"
+      ],
+      "imports": []
+    },
+    "colab/tests/test_render_image.py": {
+      "lines": 236,
+      "group": "colab",
+      "symbols": [
+        "TestRenderImageAndMedia"
+      ],
+      "imports": []
+    },
+    "frontend/index.html": {
+      "lines": 22,
+      "group": "frontend",
+      "symbols": [],
+      "imports": []
+    },
+    "frontend/public/sw.js": {
+      "lines": 21,
+      "group": "frontend",
+      "symbols": [],
+      "imports": []
+    },
+    "frontend/src/App.tsx": {
+      "lines": 381,
+      "group": "frontend",
+      "symbols": [
+        "App",
+        "MaskedTitle",
+        "handleLogin",
+        "handleLogout",
+        "handleManualCheck",
+        "handleVersionSecretTap",
+        "switchSection"
+      ],
+      "imports": [
+        "frontend/src/components/BatchRenderQueue.tsx",
+        "frontend/src/components/DebugConsoleModal.tsx",
+        "frontend/src/components/SingleImageStudio.tsx",
+        "frontend/src/components/StoryboardEditor.tsx",
+        "frontend/src/components/StoryboardManager.tsx",
+        "frontend/src/components/StylePresetManager.tsx",
+        "frontend/src/components/WovenDrawer.tsx",
+        "frontend/src/config/firebase.ts",
+        "frontend/src/services/gatewayService.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/components/ArchSelect.tsx": {
+      "lines": 92,
+      "group": "frontend",
+      "symbols": [
+        "handleOutside"
+      ],
+      "imports": []
+    },
+    "frontend/src/components/BatchRenderQueue.tsx": {
+      "lines": 432,
+      "group": "frontend",
+      "symbols": [
+        "handleConfirmDeleteJob",
+        "startBatch",
+        "syncOnResume"
+      ],
+      "imports": [
+        "frontend/src/components/ArchSelect.tsx",
+        "frontend/src/components/ConfirmDialog.tsx",
+        "frontend/src/components/ReferenceImagesPicker.tsx",
+        "frontend/src/config/firebase.ts",
+        "frontend/src/services/renderJobService.ts",
+        "frontend/src/services/storyboardService.ts",
+        "frontend/src/services/stylePresetService.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/components/ConfirmDialog.tsx": {
+      "lines": 87,
+      "group": "frontend",
+      "symbols": [],
+      "imports": []
+    },
+    "frontend/src/components/DebugConsoleModal.tsx": {
+      "lines": 124,
+      "group": "frontend",
+      "symbols": [
+        "buildReportText",
+        "handleCopy"
+      ],
+      "imports": [
+        "frontend/src/services/debugLogService.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/components/ImageEditModal.tsx": {
+      "lines": 372,
+      "group": "frontend",
+      "symbols": [
+        "clearMask",
+        "drawStroke",
+        "exportBinaryMaskPng",
+        "getCanvasCoords",
+        "handlePointerDown",
+        "handlePointerMove",
+        "handlePointerUp",
+        "handleSubmit",
+        "syncCanvasSize"
+      ],
+      "imports": [
+        "frontend/src/components/ArchSelect.tsx",
+        "frontend/src/services/promptTranslator.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/components/ReferenceImagesPicker.tsx": {
+      "lines": 223,
+      "group": "frontend",
+      "symbols": [
+        "compressFileToDataUrl",
+        "handleFilesSelected",
+        "removeAt"
+      ],
+      "imports": []
+    },
+    "frontend/src/components/SingleImageStudio.tsx": {
+      "lines": 519,
+      "group": "frontend",
+      "symbols": [
+        "confirmDeleteJob",
+        "handleEditSubmit",
+        "handleSubmit",
+        "syncOnResume"
+      ],
+      "imports": [
+        "frontend/src/components/ArchSelect.tsx",
+        "frontend/src/components/ConfirmDialog.tsx",
+        "frontend/src/components/ImageEditModal.tsx",
+        "frontend/src/components/ReferenceImagesPicker.tsx",
+        "frontend/src/config/firebase.ts",
+        "frontend/src/data/defaultStylePresets.ts",
+        "frontend/src/services/promptTranslator.ts",
+        "frontend/src/services/renderJobService.ts",
+        "frontend/src/services/stylePresetService.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/components/StoryboardEditor.tsx": {
+      "lines": 393,
+      "group": "frontend",
+      "symbols": [
+        "handleExportMp4",
+        "handleSaveOrderAndEdits",
+        "loadBgmList",
+        "moveShot",
+        "updateShot"
+      ],
+      "imports": [
+        "frontend/src/components/ArchSelect.tsx",
+        "frontend/src/config/firebase.ts",
+        "frontend/src/services/renderJobService.ts",
+        "frontend/src/services/storyboardService.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/components/StoryboardManager.tsx": {
+      "lines": 568,
+      "group": "frontend",
+      "symbols": [
+        "addShot",
+        "executeConfirmDelete",
+        "handleCreateBlank",
+        "handleGenerateAi",
+        "handleSaveBoard",
+        "handleSaveKey",
+        "updateShot"
+      ],
+      "imports": [
+        "frontend/src/components/ArchSelect.tsx",
+        "frontend/src/components/ConfirmDialog.tsx",
+        "frontend/src/config/firebase.ts",
+        "frontend/src/data/defaultStylePresets.ts",
+        "frontend/src/services/geminiStoryboardService.ts",
+        "frontend/src/services/renderJobService.ts",
+        "frontend/src/services/storyboardService.ts",
+        "frontend/src/services/stylePresetService.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/components/StylePresetManager.tsx": {
+      "lines": 500,
+      "group": "frontend",
+      "symbols": [
+        "EMPTY_FORM",
+        "confirmDelete",
+        "handleSave",
+        "handleSeedDefaults",
+        "openCreate",
+        "openEdit",
+        "renderPresetForm"
+      ],
+      "imports": [
+        "frontend/src/components/ArchSelect.tsx",
+        "frontend/src/components/ConfirmDialog.tsx",
+        "frontend/src/config/firebase.ts",
+        "frontend/src/data/defaultStylePresets.ts",
+        "frontend/src/services/stylePresetService.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/components/WovenDrawer.tsx": {
+      "lines": 103,
+      "group": "frontend",
+      "symbols": [],
+      "imports": []
+    },
+    "frontend/src/config/firebase.ts": {
+      "lines": 28,
+      "group": "frontend",
+      "symbols": [],
+      "imports": []
+    },
+    "frontend/src/data/defaultStylePresets.ts": {
+      "lines": 117,
+      "group": "frontend",
+      "symbols": [
+        "nowTaipeiIso"
+      ],
+      "imports": [
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/main.tsx": {
+      "lines": 24,
+      "group": "frontend",
+      "symbols": [],
+      "imports": [
+        "frontend/src/App.tsx",
+        "frontend/src/services/debugLogService.ts",
+        "frontend/src/utils/android-overscroll.ts"
+      ]
+    },
+    "frontend/src/services/debugLogService.ts": {
+      "lines": 68,
+      "group": "frontend",
+      "symbols": [
+        "clearDebugLogs",
+        "getDebugLogs",
+        "installGlobalDebugHooks",
+        "recordDebugLog",
+        "subscribeDebugLogs"
+      ],
+      "imports": [
+        "frontend/src/data/defaultStylePresets.ts"
+      ]
+    },
+    "frontend/src/services/gatewayService.ts": {
+      "lines": 50,
+      "group": "frontend",
+      "symbols": [
+        "checkBackendGatewayHealth",
+        "subscribeGatewayConfig"
+      ],
+      "imports": [
+        "frontend/src/config/firebase.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/services/geminiStoryboardService.ts": {
+      "lines": 137,
+      "group": "frontend",
+      "symbols": [
+        "generateStoryboardWithGemini",
+        "getSavedGeminiApiKey",
+        "saveGeminiApiKey"
+      ],
+      "imports": [
+        "frontend/src/data/defaultStylePresets.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/services/promptTranslator.ts": {
+      "lines": 70,
+      "group": "frontend",
+      "symbols": [
+        "containsChinese",
+        "translatePromptToEnglish"
+      ],
+      "imports": [
+        "frontend/src/services/geminiStoryboardService.ts"
+      ]
+    },
+    "frontend/src/services/renderJobService.ts": {
+      "lines": 439,
+      "group": "frontend",
+      "symbols": [
+        "buildMediaUrl",
+        "data",
+        "deleteDriveMediaFiles",
+        "deleteRenderJob",
+        "fetchBgmFiles",
+        "fetchRenderJobsOnce",
+        "readLocalJobs",
+        "submitFfmpegExportJob",
+        "submitImageEditJob",
+        "submitSingleImageRenderJob",
+        "submitStoryboardBatchJob",
+        "subscribeRenderJobs",
+        "writeLocalJobs"
+      ],
+      "imports": [
+        "frontend/src/config/firebase.ts",
+        "frontend/src/data/defaultStylePresets.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/services/storyboardService.ts": {
+      "lines": 96,
+      "group": "frontend",
+      "symbols": [
+        "deleteStoryboard",
+        "readLocalStoryboards",
+        "saveStoryboard",
+        "subscribeStoryboards",
+        "writeLocalStoryboards"
+      ],
+      "imports": [
+        "frontend/src/config/firebase.ts",
+        "frontend/src/data/defaultStylePresets.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/services/stylePresetService.ts": {
+      "lines": 156,
+      "group": "frontend",
+      "symbols": [
+        "createSeededPresets",
+        "deleteStylePreset",
+        "readLocalPresets",
+        "saveStylePreset",
+        "seedDefaultStylePresets",
+        "subscribeStylePresets",
+        "writeLocalPresets"
+      ],
+      "imports": [
+        "frontend/src/config/firebase.ts",
+        "frontend/src/data/defaultStylePresets.ts",
+        "frontend/src/types/domain.ts"
+      ]
+    },
+    "frontend/src/types/domain.ts": {
+      "lines": 94,
+      "group": "frontend",
+      "symbols": [],
+      "imports": []
+    },
+    "frontend/src/utils/android-overscroll.ts": {
+      "lines": 81,
+      "group": "frontend",
+      "symbols": [
+        "applyStretch",
+        "attachAndroidEdgeStretch",
+        "onEnd",
+        "release"
+      ],
+      "imports": []
+    },
+    "frontend/src/vite-env.d.ts": {
+      "lines": 1,
+      "group": "frontend",
+      "symbols": [],
+      "imports": []
+    },
+    "frontend/vite.config.ts": {
+      "lines": 8,
+      "group": "frontend",
+      "symbols": [],
+      "imports": []
+    }
+  },
+  "edges": [
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/components/BatchRenderQueue.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/components/DebugConsoleModal.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/components/SingleImageStudio.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/components/StoryboardEditor.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/components/StoryboardManager.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/components/StylePresetManager.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/components/WovenDrawer.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/services/gatewayService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/App.tsx",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/BatchRenderQueue.tsx",
+      "to": "frontend/src/components/ArchSelect.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/BatchRenderQueue.tsx",
+      "to": "frontend/src/components/ConfirmDialog.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/BatchRenderQueue.tsx",
+      "to": "frontend/src/components/ReferenceImagesPicker.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/BatchRenderQueue.tsx",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/BatchRenderQueue.tsx",
+      "to": "frontend/src/services/renderJobService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/BatchRenderQueue.tsx",
+      "to": "frontend/src/services/storyboardService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/BatchRenderQueue.tsx",
+      "to": "frontend/src/services/stylePresetService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/BatchRenderQueue.tsx",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/DebugConsoleModal.tsx",
+      "to": "frontend/src/services/debugLogService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/DebugConsoleModal.tsx",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/ImageEditModal.tsx",
+      "to": "frontend/src/components/ArchSelect.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/ImageEditModal.tsx",
+      "to": "frontend/src/services/promptTranslator.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/ImageEditModal.tsx",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/components/ArchSelect.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/components/ConfirmDialog.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/components/ImageEditModal.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/components/ReferenceImagesPicker.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/data/defaultStylePresets.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/services/promptTranslator.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/services/renderJobService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/services/stylePresetService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/SingleImageStudio.tsx",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardEditor.tsx",
+      "to": "frontend/src/components/ArchSelect.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardEditor.tsx",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardEditor.tsx",
+      "to": "frontend/src/services/renderJobService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardEditor.tsx",
+      "to": "frontend/src/services/storyboardService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardEditor.tsx",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardManager.tsx",
+      "to": "frontend/src/components/ArchSelect.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardManager.tsx",
+      "to": "frontend/src/components/ConfirmDialog.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardManager.tsx",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardManager.tsx",
+      "to": "frontend/src/data/defaultStylePresets.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardManager.tsx",
+      "to": "frontend/src/services/geminiStoryboardService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardManager.tsx",
+      "to": "frontend/src/services/renderJobService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardManager.tsx",
+      "to": "frontend/src/services/storyboardService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardManager.tsx",
+      "to": "frontend/src/services/stylePresetService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StoryboardManager.tsx",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StylePresetManager.tsx",
+      "to": "frontend/src/components/ArchSelect.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StylePresetManager.tsx",
+      "to": "frontend/src/components/ConfirmDialog.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StylePresetManager.tsx",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StylePresetManager.tsx",
+      "to": "frontend/src/data/defaultStylePresets.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StylePresetManager.tsx",
+      "to": "frontend/src/services/stylePresetService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/components/StylePresetManager.tsx",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/data/defaultStylePresets.ts",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/main.tsx",
+      "to": "frontend/src/App.tsx",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/main.tsx",
+      "to": "frontend/src/services/debugLogService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/main.tsx",
+      "to": "frontend/src/utils/android-overscroll.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/debugLogService.ts",
+      "to": "frontend/src/data/defaultStylePresets.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/gatewayService.ts",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/gatewayService.ts",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/geminiStoryboardService.ts",
+      "to": "frontend/src/data/defaultStylePresets.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/geminiStoryboardService.ts",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/promptTranslator.ts",
+      "to": "frontend/src/services/geminiStoryboardService.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/renderJobService.ts",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/renderJobService.ts",
+      "to": "frontend/src/data/defaultStylePresets.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/renderJobService.ts",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/storyboardService.ts",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/storyboardService.ts",
+      "to": "frontend/src/data/defaultStylePresets.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/storyboardService.ts",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/stylePresetService.ts",
+      "to": "frontend/src/config/firebase.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/stylePresetService.ts",
+      "to": "frontend/src/data/defaultStylePresets.ts",
+      "type": "EXTRACTED"
+    },
+    {
+      "from": "frontend/src/services/stylePresetService.ts",
+      "to": "frontend/src/types/domain.ts",
+      "type": "EXTRACTED"
+    }
+  ]
+}
