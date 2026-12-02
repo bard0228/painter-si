@@ -177,7 +177,7 @@ class TestRenderImageAndMedia(unittest.TestCase):
             reference_weight=0.75,
         )
         self.assertEqual(wf_sdxl_sub["30"]["class_type"], "IPAdapterUnifiedLoader")
-        self.assertEqual(wf_sdxl_sub["31"]["class_type"], "IPAdapter")
+        self.assertEqual(wf_sdxl_sub["31"]["class_type"], "IPAdapterAdvanced")
         self.assertEqual(wf_sdxl_sub["5"]["inputs"]["model"], ["31", 0])
 
         # 3. FLUX Face with 2 reference images -> PuLID Flux

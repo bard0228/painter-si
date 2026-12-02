@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -162,7 +163,7 @@ def _attach_reference_nodes(
                 },
             }
             workflow["31"] = {
-                "class_type": "IPAdapter",
+                "class_type": "IPAdapterAdvanced",
                 "inputs": {
                     "model": ["30", 0],
                     "ipadapter": ["30", 1],
@@ -487,8 +488,12 @@ def _submit_and_fetch_image(
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        prompt_id = json.loads(resp.read().decode("utf-8"))["prompt_id"]
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            prompt_id = json.loads(resp.read().decode("utf-8"))["prompt_id"]
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"ComfyUI /prompt 拒絕 ({exc.code}): {detail}") from exc
 
     image_meta = None
     for _ in range(180):
