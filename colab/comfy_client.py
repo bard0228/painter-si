@@ -280,7 +280,7 @@ def build_txt2img_workflow(
             "inputs": {"ckpt_name": ckpt_name},
         },
         "4": {
-            "class_type": "EmptyLatentImage",
+            "class_type": "EmptySD3LatentImage" if is_flux else "EmptyLatentImage",
             "inputs": {"width": width, "height": height, "batch_size": 1},
         },
         "5": {
@@ -333,6 +333,15 @@ def build_txt2img_workflow(
         "inputs": {"text": "" if is_flux else negative, "clip": clip_ref},
     }
 
+    positive_ref: list[Any] = ["2", 0]
+    if is_flux:
+        workflow["15"] = {
+            "class_type": "FluxGuidance",
+            "inputs": {"conditioning": ["2", 0], "guidance": 3.5},
+        }
+        positive_ref = ["15", 0]
+        workflow["5"]["inputs"]["positive"] = positive_ref
+
     if uploaded_ref_names:
         _attach_reference_nodes(
             workflow=workflow,
@@ -341,7 +350,7 @@ def build_txt2img_workflow(
             reference_weight=reference_weight,
             is_flux=is_flux,
             model_ref=model_ref,
-            positive_ref=["2", 0],
+            positive_ref=positive_ref,
         )
 
     return workflow
@@ -500,6 +509,11 @@ def _submit_and_fetch_image(
         with urllib.request.urlopen(f"{comfy_url}/history/{prompt_id}", timeout=15) as hresp:
             history = json.loads(hresp.read().decode("utf-8"))
         if prompt_id in history:
+            status_info = history[prompt_id].get("status", {})
+            if status_info.get("status_str") == "error":
+                raise RuntimeError(
+                    f"ComfyUI 執行錯誤: {json.dumps(status_info.get('messages', []), ensure_ascii=False)[:400]}"
+                )
             outputs = history[prompt_id].get("outputs", {})
             for node_out in outputs.values():
                 images = node_out.get("images") or []

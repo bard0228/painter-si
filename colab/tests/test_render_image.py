@@ -188,6 +188,8 @@ class TestRenderImageAndMedia(unittest.TestCase):
             reference_mode="face",
             reference_weight=0.85,
         )
+        self.assertEqual(wf_flux_face["4"]["class_type"], "EmptySD3LatentImage")
+        self.assertEqual(wf_flux_face["15"]["class_type"], "FluxGuidance")
         self.assertEqual(wf_flux_face["30"]["class_type"], "PulidFluxModelLoader")
         self.assertEqual(wf_flux_face["33"]["class_type"], "ApplyPulidFlux")
         self.assertEqual(wf_flux_face["5"]["inputs"]["model"], ["33", 0])
