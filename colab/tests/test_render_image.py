@@ -206,6 +206,29 @@ class TestRenderImageAndMedia(unittest.TestCase):
         self.assertEqual(wf_flux_sub["35"]["class_type"], "StyleModelApply")
         self.assertEqual(wf_flux_sub["5"]["inputs"]["positive"], ["35", 0])
 
+    def test_delete_drive_media_files_and_block_traversal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            img_file = out_dir / "images" / "to_delete.png"
+            img_file.parent.mkdir(parents=True, exist_ok=True)
+            img_file.write_bytes(b"png-bytes")
+            old_out = comfy_client.OUTPUT_DIR
+            comfy_client.OUTPUT_DIR = out_dir
+            try:
+                res = self.client.post(
+                    "/media/delete",
+                    headers={"Authorization": "Bearer valid.token"},
+                    json={"paths": ["images/to_delete.png", "../../etc/passwd", "images/nonexistent.png"]},
+                )
+                self.assertEqual(res.status_code, 200)
+                data = res.json()
+                self.assertEqual(data["deleted"], ["images/to_delete.png"])
+                self.assertIn("../../etc/passwd", data["missing"])
+                self.assertIn("images/nonexistent.png", data["missing"])
+                self.assertFalse(img_file.exists())
+            finally:
+                comfy_client.OUTPUT_DIR = old_out
+
 
 if __name__ == "__main__":
     unittest.main()

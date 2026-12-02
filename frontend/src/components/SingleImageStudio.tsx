@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { isFirebaseConfigured } from '../config/firebase';
 import { subscribeStylePresets } from '../services/stylePresetService';
 import {
+  deleteDriveMediaFiles,
   deleteRenderJob,
   fetchRenderJobsOnce,
   submitImageEditJob,
@@ -50,6 +51,7 @@ export const SingleImageStudio: React.FC<SingleImageStudioProps> = ({
   const [jobs, setJobs] = useState<RenderJob[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<RenderJob | null>(null);
+  const [deleteFromDrive, setDeleteFromDrive] = useState(false);
   const [editingJob, setEditingJob] = useState<RenderJob | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -188,12 +190,23 @@ export const SingleImageStudio: React.FC<SingleImageStudioProps> = ({
   const confirmDeleteJob = async () => {
     if (!pendingDelete) return;
     const target = pendingDelete;
+    const shouldDeleteDrive = deleteFromDrive;
     setPendingDelete(null);
+    setDeleteFromDrive(false);
     setError(null);
+    setStatusMsg(null);
     try {
       await deleteRenderJob(useCloud, target.id);
       if (!useCloud) {
         setJobs((prev) => prev.filter((j) => j.id !== target.id));
+      }
+      if (shouldDeleteDrive && target.outputDrivePath) {
+        if (useCloud && gatewayConfig?.url && user) {
+          await deleteDriveMediaFiles(gatewayConfig.url, user, [target.outputDrivePath]);
+          setStatusMsg('已刪除紀錄並一併移除雲端硬碟上的圖片檔案');
+        } else {
+          setError('已刪除 App 紀錄，但 Colab 未連線，無法刪除雲端硬碟檔案');
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -206,8 +219,18 @@ export const SingleImageStudio: React.FC<SingleImageStudioProps> = ({
         open={Boolean(pendingDelete)}
         title="刪除算圖紀錄"
         message={`確定要刪除這筆紀錄「${pendingDelete?.prompt || pendingDelete?.id || ''}」嗎？`}
+        checkboxLabel={
+          pendingDelete?.outputDrivePath
+            ? `一併刪除 Google 雲端硬碟上的圖片 (${pendingDelete.outputDrivePath})`
+            : undefined
+        }
+        checkboxChecked={deleteFromDrive}
+        onCheckboxChange={setDeleteFromDrive}
         onConfirm={confirmDeleteJob}
-        onCancel={() => setPendingDelete(null)}
+        onCancel={() => {
+          setPendingDelete(null);
+          setDeleteFromDrive(false);
+        }}
       />
 
       <ImageEditModal

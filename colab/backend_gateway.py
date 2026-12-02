@@ -640,6 +640,34 @@ def render_final_export(
     return {"job_id": req.job_id, "status": "queued", "accepted_at_taipei": now_iso}
 
 
+class DeleteMediaRequest(BaseModel):
+    paths: list[str] = []
+
+
+@app.post("/media/delete")
+def delete_drive_media(
+    req: DeleteMediaRequest,
+    _user: dict[str, Any] = Depends(verify_firebase_token),
+) -> dict[str, list[str]]:
+    base_dir = comfy_client.OUTPUT_DIR.resolve()
+    deleted: list[str] = []
+    missing: list[str] = []
+    for raw_rel in req.paths:
+        rel = str(raw_rel or "").strip().lstrip("/")
+        if not rel:
+            continue
+        target = (base_dir / rel).resolve()
+        if target == base_dir or not target.is_relative_to(base_dir):
+            missing.append(rel)
+            continue
+        if target.is_file():
+            target.unlink()
+            deleted.append(rel)
+        else:
+            missing.append(rel)
+    return {"deleted": deleted, "missing": missing}
+
+
 @app.get("/media/{media_path:path}")
 def stream_media(
     media_path: str,

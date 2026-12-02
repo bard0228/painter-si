@@ -413,3 +413,27 @@ export async function deleteRenderJob(useCloud: boolean, jobId: string): Promise
   const list = readLocalJobs().filter((j) => j.id !== jobId);
   writeLocalJobs(list);
 }
+
+export async function deleteDriveMediaFiles(
+  gatewayUrl: string,
+  user: User,
+  paths: string[]
+): Promise<{ deleted: string[]; missing: string[] }> {
+  const cleanPaths = paths.map((p) => p.trim()).filter(Boolean);
+  if (cleanPaths.length === 0) return { deleted: [], missing: [] };
+  const cleanUrl = gatewayUrl.replace(/\/+$/, '');
+  const idToken = await user.getIdToken(true);
+  const res = await fetch(`${cleanUrl}/media/delete`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ paths: cleanPaths }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`刪除雲端硬碟檔案失敗 (HTTP ${res.status}): ${detail || res.statusText}`);
+  }
+  return (await res.json()) as { deleted: string[]; missing: string[] };
+}

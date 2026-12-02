@@ -364,7 +364,7 @@ export function App() {
           <SingleImageStudio user={user} gatewayConfig={gatewayConfig} />
         )}
 
-        {activeSection === '04' && <StoryboardManager user={user} />}
+        {activeSection === '04' && <StoryboardManager user={user} gatewayConfig={gatewayConfig} />}
 
         {activeSection === '05' && (
           <BatchRenderQueue user={user} gatewayConfig={gatewayConfig} />

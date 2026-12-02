@@ -5,6 +5,8 @@ import { subscribeStoryboards } from '../services/storyboardService';
 import { subscribeStylePresets } from '../services/stylePresetService';
 import {
   buildMediaUrl,
+  deleteDriveMediaFiles,
+  deleteRenderJob,
   fetchRenderJobsOnce,
   subscribeRenderJobs,
   submitStoryboardBatchJob,
@@ -35,6 +37,8 @@ export const BatchRenderQueue: React.FC<BatchRenderQueueProps> = ({
   const [i2vEngine, setI2vEngine] = useState<'ltxv' | 'wan21'>('ltxv');
   const [submitting, setSubmitting] = useState(false);
   const [rerollTarget, setRerollTarget] = useState<Shot | null>(null);
+  const [pendingDeleteJob, setPendingDeleteJob] = useState<RenderJob | null>(null);
+  const [deleteFromDrive, setDeleteFromDrive] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -147,6 +151,40 @@ export const BatchRenderQueue: React.FC<BatchRenderQueueProps> = ({
     }
   };
 
+  const pendingBatchDrivePaths = useMemo(() => {
+    if (!activeBoard) return [];
+    return activeBoard.shots.flatMap((s) => [s.keyframeImagePath, s.videoPath]).filter(Boolean) as string[];
+  }, [activeBoard]);
+
+  const handleConfirmDeleteJob = async () => {
+    if (!pendingDeleteJob) return;
+    const target = pendingDeleteJob;
+    const shouldDeleteDrive = deleteFromDrive;
+    const pathsToDelete = [...pendingBatchDrivePaths];
+    setPendingDeleteJob(null);
+    setDeleteFromDrive(false);
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await deleteRenderJob(useCloud, target.id);
+      if (!useCloud) {
+        setJobs((prev) => prev.filter((j) => j.id !== target.id));
+      }
+      if (shouldDeleteDrive && pathsToDelete.length > 0) {
+        if (useCloud && gatewayConfig?.url && user) {
+          await deleteDriveMediaFiles(gatewayConfig.url, user, pathsToDelete);
+          setStatusMsg(`已刪除批次紀錄並清理 ${pathsToDelete.length} 個雲端硬碟檔案`);
+        } else {
+          setError('已刪除批次紀錄，但 Colab 未連線，雲端硬碟檔案未刪除');
+        }
+      } else {
+        setStatusMsg(`已刪除批次紀錄 (${target.id})`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   return (
     <section className="dj-tab-enter space-y-5">
       <ConfirmDialog
@@ -160,6 +198,24 @@ export const BatchRenderQueue: React.FC<BatchRenderQueueProps> = ({
           if (target) startBatch(target.id);
         }}
         onCancel={() => setRerollTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteJob)}
+        title="刪除批次算圖紀錄"
+        message={`確定要刪除批次任務「${pendingDeleteJob?.id || ''}」嗎？`}
+        checkboxLabel={
+          pendingBatchDrivePaths.length > 0
+            ? `一併刪除 Google 雲端硬碟上的圖片與影片 (${pendingBatchDrivePaths.length} 個檔案)`
+            : undefined
+        }
+        checkboxChecked={deleteFromDrive}
+        onCheckboxChange={setDeleteFromDrive}
+        onConfirm={handleConfirmDeleteJob}
+        onCancel={() => {
+          setPendingDeleteJob(null);
+          setDeleteFromDrive(false);
+        }}
       />
 
       <div className="flex items-center justify-between border-b border-white/14 pb-3">
@@ -248,11 +304,20 @@ export const BatchRenderQueue: React.FC<BatchRenderQueueProps> = ({
 
         {latestJob && (
           <div className="pt-2 space-y-2 border-t border-white/10">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="dj-tnum text-[#9A9E9C]">{latestJob.id}</span>
-              <span className="dj-tnum text-[#F4F4F0]">
-                {latestJob.status.toUpperCase()} {latestJob.progress}%
-              </span>
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="dj-tnum text-[#9A9E9C] truncate">{latestJob.id}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="dj-tnum text-[#F4F4F0]">
+                  {latestJob.status.toUpperCase()} {latestJob.progress}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteJob(latestJob)}
+                  className="min-h-[36px] px-2.5 border border-[#B86B4B]/40 text-[10px] tracking-widest text-[#B86B4B] hover:border-[#B86B4B] active:scale-[0.96] transition-all"
+                >
+                  刪除
+                </button>
+              </div>
             </div>
             <div className="w-full h-[2px] bg-white/10 overflow-hidden">
               <div

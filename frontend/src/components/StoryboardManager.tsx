@@ -12,16 +12,21 @@ import {
   saveStoryboard,
   subscribeStoryboards,
 } from '../services/storyboardService';
+import { deleteDriveMediaFiles } from '../services/renderJobService';
 import { subscribeStylePresets } from '../services/stylePresetService';
-import type { Shot, Storyboard, StylePreset } from '../types/domain';
+import type { GatewayConfig, Shot, Storyboard, StylePreset } from '../types/domain';
 import { ArchSelect } from './ArchSelect';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface StoryboardManagerProps {
   user: User | null;
+  gatewayConfig?: GatewayConfig | null;
 }
 
-export const StoryboardManager: React.FC<StoryboardManagerProps> = ({ user }) => {
+export const StoryboardManager: React.FC<StoryboardManagerProps> = ({
+  user,
+  gatewayConfig = null,
+}) => {
   const useCloud = Boolean(user && isFirebaseConfigured);
   const [presets, setPresets] = useState<StylePreset[]>([]);
   const [storyboards, setStoryboards] = useState<Storyboard[]>([]);
@@ -43,6 +48,7 @@ export const StoryboardManager: React.FC<StoryboardManagerProps> = ({ user }) =>
     | { type: 'shot'; id: string; order: number }
     | null
   >(null);
+  const [deleteFromDrive, setDeleteFromDrive] = useState(false);
 
   useEffect(() => {
     const unsub = subscribeStylePresets(
@@ -188,10 +194,25 @@ export const StoryboardManager: React.FC<StoryboardManagerProps> = ({ user }) =>
     }
   };
 
+  const pendingDrivePaths = useMemo(() => {
+    if (!confirmAction) return [];
+    if (confirmAction.type === 'board') {
+      const board = storyboards.find((b) => b.id === confirmAction.id) || activeBoard;
+      if (!board) return [];
+      return board.shots.flatMap((s) => [s.keyframeImagePath, s.videoPath]).filter(Boolean) as string[];
+    }
+    const shot = activeBoard?.shots.find((s) => s.id === confirmAction.id);
+    if (!shot) return [];
+    return [shot.keyframeImagePath, shot.videoPath].filter(Boolean) as string[];
+  }, [confirmAction, storyboards, activeBoard]);
+
   const executeConfirmDelete = async () => {
     if (!confirmAction) return;
     const action = confirmAction;
+    const pathsToDelete = [...pendingDrivePaths];
+    const shouldDeleteDrive = deleteFromDrive;
     setConfirmAction(null);
+    setDeleteFromDrive(false);
     setError(null);
 
     if (action.type === 'shot') {
@@ -203,6 +224,18 @@ export const StoryboardManager: React.FC<StoryboardManagerProps> = ({ user }) =>
         ...activeBoard,
         shots: filtered,
       });
+      if (shouldDeleteDrive && pathsToDelete.length > 0) {
+        if (useCloud && gatewayConfig?.url && user) {
+          try {
+            await deleteDriveMediaFiles(gatewayConfig.url, user, pathsToDelete);
+            setStatusMsg(`已移除 SHOT ${String(action.order).padStart(2, '0')} 並刪除雲端硬碟檔案`);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err));
+          }
+          return;
+        }
+        setError('已移除分鏡，但 Colab 未連線，雲端硬碟檔案未刪除');
+      }
       setStatusMsg(`已移除 SHOT ${String(action.order).padStart(2, '0')}`);
       return;
     }
@@ -216,7 +249,16 @@ export const StoryboardManager: React.FC<StoryboardManagerProps> = ({ user }) =>
       if (activeBoard?.id === action.id) {
         setActiveBoard(remaining[0] || null);
       }
-      setStatusMsg(`已刪除劇本「${action.title}」`);
+      if (shouldDeleteDrive && pathsToDelete.length > 0) {
+        if (useCloud && gatewayConfig?.url && user) {
+          await deleteDriveMediaFiles(gatewayConfig.url, user, pathsToDelete);
+          setStatusMsg(`已刪除劇本「${action.title}」並清理 ${pathsToDelete.length} 個雲端硬碟檔案`);
+        } else {
+          setError('已刪除劇本，但 Colab 未連線，雲端硬碟檔案未刪除');
+        }
+      } else {
+        setStatusMsg(`已刪除劇本「${action.title}」`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -232,9 +274,19 @@ export const StoryboardManager: React.FC<StoryboardManagerProps> = ({ user }) =>
             ? `確定要刪除整份劇本「${confirmAction.title}」嗎？此操作無法復原。`
             : `確定要移除 SHOT ${String(confirmAction?.order || 0).padStart(2, '0')} 嗎？`
         }
+        checkboxLabel={
+          pendingDrivePaths.length > 0
+            ? `一併刪除 Google 雲端硬碟上的圖片與影片 (${pendingDrivePaths.length} 個檔案)`
+            : undefined
+        }
+        checkboxChecked={deleteFromDrive}
+        onCheckboxChange={setDeleteFromDrive}
         confirmLabel={confirmAction?.type === 'board' ? '確認刪除' : '確認移除'}
         onConfirm={executeConfirmDelete}
-        onCancel={() => setConfirmAction(null)}
+        onCancel={() => {
+          setConfirmAction(null);
+          setDeleteFromDrive(false);
+        }}
       />
 
       <div className="flex items-center justify-between border-b border-white/14 pb-3">

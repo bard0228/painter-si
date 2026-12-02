@@ -7,6 +7,9 @@ interface ConfirmDialogProps {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  checkboxLabel?: string;
+  checkboxChecked?: boolean;
+  onCheckboxChange?: (checked: boolean) => void;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -17,6 +20,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   message,
   confirmLabel = '確認刪除',
   cancelLabel = '取消',
+  checkboxLabel,
+  checkboxChecked = false,
+  onCheckboxChange,
   onConfirm,
   onCancel,
 }) => {
@@ -42,6 +48,19 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </div>
 
         <p className="text-xs text-[#9A9E9C] leading-relaxed">{message}</p>
+
+        {checkboxLabel && onCheckboxChange && (
+          <label className="flex items-start gap-2.5 p-3 border border-white/14 bg-[#0E0F12] cursor-pointer select-none min-h-[48px]">
+            <input
+              type="checkbox"
+              checked={checkboxChecked}
+              onChange={(e) => onCheckboxChange(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-[#B86B4B] shrink-0"
+              data-testid="confirm-drive-delete-checkbox"
+            />
+            <span className="text-xs text-[#F4F4F0]/90 leading-relaxed">{checkboxLabel}</span>
+          </label>
+        )}
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
