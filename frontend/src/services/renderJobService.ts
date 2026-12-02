@@ -102,8 +102,9 @@ export async function submitSingleImageRenderJob(params: {
     stylePresetId: stylePreset.id,
     stylePresetName: stylePreset.name,
     checkpointName: stylePreset.checkpointName || '',
-    referenceCount: referenceImages.length,
-    referenceMode: referenceImages.length > 0 ? referenceMode : undefined,
+    ...(referenceImages.length > 0
+      ? { referenceCount: referenceImages.length, referenceMode }
+      : {}),
     aspectRatio,
     orientation,
     status: 'queued',
@@ -181,8 +182,8 @@ export async function submitImageEditJob(params: {
     stylePresetId: stylePreset.id,
     stylePresetName: stylePreset.name,
     checkpointName: stylePreset.checkpointName || sourceJob.checkpointName || '',
-    aspectRatio: sourceJob.aspectRatio,
-    orientation: sourceJob.orientation,
+    aspectRatio: sourceJob.aspectRatio || '1:1',
+    orientation: sourceJob.orientation || 'portrait',
     status: 'queued',
     progress: 5,
     createdAt: ts,
@@ -260,8 +261,9 @@ export async function submitStoryboardBatchJob(params: {
     id: jobId,
     kind: 'storyboard_batch',
     storyboardId: storyboard.id,
-    referenceCount: referenceImages.length,
-    referenceMode: referenceImages.length > 0 ? referenceMode : undefined,
+    ...(referenceImages.length > 0
+      ? { referenceCount: referenceImages.length, referenceMode }
+      : {}),
     status: 'queued',
     progress: 0,
     createdAt: ts,
