@@ -505,7 +505,7 @@ def _submit_and_fetch_image(
         raise RuntimeError(f"ComfyUI /prompt 拒絕 ({exc.code}): {detail}") from exc
 
     image_meta = None
-    for _ in range(180):
+    for _ in range(420):
         with urllib.request.urlopen(f"{comfy_url}/history/{prompt_id}", timeout=15) as hresp:
             history = json.loads(hresp.read().decode("utf-8"))
         if prompt_id in history:
