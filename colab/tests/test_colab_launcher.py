@@ -129,6 +129,18 @@ class TestColabLauncher(unittest.TestCase):
         for node_name in ("PulidFluxModelLoader", "ApplyPulidFlux", "IPAdapterUnifiedLoaderFaceID"):
             self.assertIn(node_name, cell_text, f"啟動健檢應確認關鍵節點 {node_name} 已註冊")
 
+    def test_cell4_cloudflare_tunnel_retries_and_avoids_pipe_deadlock(self) -> None:
+        cells = _load_notebook_cells()
+        cell4_text = next(
+            (_cell_source(c) for c in cells if c.get("cell_type") == "code" and "BackendGateway" in _cell_source(c)),
+            "",
+        )
+        self.assertTrue(cell4_text, "找不到 Cell 4 (BackendGateway)")
+        self.assertIn("cloudflared.log", cell4_text, "cloudflared 應輸出到 log 檔避免 PIPE 滿載卡死並便於除錯")
+        self.assertIn("--protocol", cell4_text, "cloudflared 應支援 --protocol http2 重試以避開 Colab QUIC/UDP 阻擋")
+        self.assertIn("http2", cell4_text)
+        self.assertNotIn("stdout=subprocess.PIPE", cell4_text, "不應使用未持續讀取的 subprocess.PIPE")
+
 
 if __name__ == "__main__":
     unittest.main()
